@@ -1,5 +1,6 @@
 import React from "react";
 import { useForm } from "react-hook-form";
+import { sendEmail } from "../lib/sendEmail";
 import { siteConfig } from "../siteConfig";
 import router from "next/router";
 import { Loading } from "./Loading";
@@ -18,15 +19,7 @@ export const Contact = ({ userEmail }: { userEmail: string | undefined }) => {
 
   const onSubmit = async (data: { email: string; message: string }) => {
     setSubmitting(true);
-    const { email, message } = data;
-    const queryParams = new URLSearchParams();
-    queryParams.set("subject", `${siteConfig.title} Feedback`);
-    queryParams.set("email", email);
-    queryParams.set("message", message);
-
-    await fetch(`${siteConfig.sendEmailUrl}?${queryParams}`).catch(() => {
-      // ignore error for now
-    });
+    await sendEmail({ subject: `${siteConfig.title} Feedback`, ...data });
     setSubmitting(false);
     router.push("/thanks");
   };

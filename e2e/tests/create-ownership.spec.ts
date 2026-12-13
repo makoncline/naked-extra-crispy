@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mock } from "node:test";
 import { appRouter } from "../../src/server/trpc/router/_app";
 import { createContextInner } from "../../src/server/trpc/context";
 import { setupOtherUserSessionDatabase } from "../setup/setup";
@@ -6,12 +7,14 @@ import { setupOtherUserSessionDatabase } from "../setup/setup";
 let cleanup: () => Promise<void> = async () => {};
 
 test.afterEach(async () => {
+  mock.restoreAll();
   await cleanup();
 });
 
 test("create mutations use the session user as owner", async () => {
   const setup = await setupOtherUserSessionDatabase();
   cleanup = setup.cleanup;
+  const delivery = mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }));
 
   const caller = appRouter.createCaller(
     await createContextInner({
@@ -52,4 +55,5 @@ test("create mutations use the session user as owner", async () => {
 
   const fetchedWing = await caller.public.getWing({ wingId: wing.id });
   expect(fetchedWing.user.id).toBe(setup.otherUser.id);
+  expect(delivery.mock.callCount()).toBe(0);
 });

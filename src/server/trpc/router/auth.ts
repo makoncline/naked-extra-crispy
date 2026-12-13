@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
-import { siteConfig } from "../../../siteConfig";
+import { sendEmail } from "../../../lib/sendEmail";
 import { env } from "../../../env/server.mjs";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
 
@@ -40,21 +40,15 @@ export const authRouter = router({
             city: true,
           },
         });
-        try {
-          // send myself an email
-          const message = `
+        void sendEmail({
+          subject: "New Spot!",
+          message: `
             ${spot.name}<br>
             ${spot.city}, ${spot.state}<br>
             added by ${spot.user.name || spot.user.email}<br>
             ${env.NEXT_PUBLIC_BASE_URL}/spots/${spot.id}
-            `;
-          const queryParams = new URLSearchParams();
-          queryParams.set("subject", `New Spot!`);
-          queryParams.set("message", message);
-          fetch(`${siteConfig.sendEmailUrl}?${queryParams}`);
-        } catch (e) {
-          // ignore
-        }
+          `,
+        });
         return { id: spot.id };
       } catch (e: any) {
         const genericError = new Error(
@@ -155,23 +149,17 @@ export const authRouter = router({
           },
         },
       });
-      try {
-        // send myself an email
-        const message = `
+      void sendEmail({
+        subject: "New Rating!",
+        message: `
           ${wing.spot.name}<br>
           ${wing.spot.city}, ${wing.spot.state}<br>
           added by ${wing.user.name || wing.user.email}<br>
           ${wing.rating}/10 🔥<br>
           ${wing.review}<br>
           ${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}
-        `;
-        const queryParams = new URLSearchParams();
-        queryParams.set("subject", `New Rating!`);
-        queryParams.set("message", message);
-        fetch(`${siteConfig.sendEmailUrl}?${queryParams}`);
-      } catch (e) {
-        // ignore
-      }
+        `,
+      });
       return wing;
     }),
   deleteWing: protectedProcedure

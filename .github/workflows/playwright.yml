@@ -10,6 +10,7 @@ env:
   TURSO_DATABASE_URL: "file:./test.db"
   TURSO_DATABASE_TOKEN: "test-token"
   NODE_ENV: "test"
+  NEXT_PUBLIC_DISABLE_EMAILS: "true"
   NEXTAUTH_SECRET: "test-secret"
   NEXTAUTH_URL: "http://localhost:3000"
   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "test-key"
