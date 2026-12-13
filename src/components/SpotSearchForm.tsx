@@ -12,6 +12,12 @@ import { SpotAutocomplete } from "./SpotAutocomplete";
 const EMPTY_STATE_VALUE = "__empty_state__";
 const EMPTY_CITY_VALUE = "__empty_city__";
 
+// Radix can emit "" while the native select is still loading the saved option.
+const onLocationChange = (emptyValue: string, select: (value: string) => void) =>
+  (value: string) => {
+    if (value) select(value === emptyValue ? "" : value);
+  };
+
 export const SpotSearchForm = ({
   search,
 }: {
@@ -50,7 +56,7 @@ export const SpotSearchForm = ({
       )}
       <Select
         value={filters.state || EMPTY_STATE_VALUE}
-        onValueChange={search.handleSelectState}
+        onValueChange={onLocationChange(EMPTY_STATE_VALUE, search.handleSelectState)}
       >
         <SelectTrigger id="state" aria-label="State">
           <SelectValue placeholder="Pick a state" />
@@ -66,7 +72,7 @@ export const SpotSearchForm = ({
       </Select>
       <Select
         value={filters.city || EMPTY_CITY_VALUE}
-        onValueChange={search.handleSelectCity}
+        onValueChange={onLocationChange(EMPTY_CITY_VALUE, search.handleSelectCity)}
       >
         <SelectTrigger id="city" aria-label="City">
           <SelectValue placeholder="Select a city" />

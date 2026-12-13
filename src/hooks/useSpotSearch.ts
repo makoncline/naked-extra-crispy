@@ -170,9 +170,8 @@ export const useSpotSearch = ({
     setEdits((prev) => ({ ...prev, name: value }));
     setSelectedSpotId(null);
   };
-  const handleSelectState = (state: string) => {
+  const handleSelectState = (nextState: string) => {
     preferNearby.current = false;
-    const nextState = state === "__empty_state__" ? "" : state;
     setEdits({
       ...filters,
       state: nextState,
@@ -181,9 +180,8 @@ export const useSpotSearch = ({
     });
     setSelectedSpotId(null);
   };
-  const handleSelectCity = (city: string) => {
+  const handleSelectCity = (nextCity: string) => {
     preferNearby.current = false;
-    const nextCity = city === "__empty_city__" ? "" : city;
     setEdits({
       ...filters,
       city: nextCity,

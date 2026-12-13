@@ -141,6 +141,11 @@ for (const route of ["/spots", "/map"]) {
       distance: "any",
     });
     await expect.poll(() => getNormalizedFiltersFromUrl(page.url()).city).not.toBe("");
+
+    const chosenCity = getNormalizedFiltersFromUrl(page.url()).city;
+    await page.reload();
+    await expect(page.locator("#city")).toContainText(chosenCity);
+    expect(getNormalizedFiltersFromUrl(page.url()).city).toBe(chosenCity);
   });
 }
 
