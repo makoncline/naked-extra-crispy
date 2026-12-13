@@ -11,7 +11,7 @@ test.afterEach(async () => {
   await cleanup();
 });
 
-test("create mutations use the session user as owner", async () => {
+test("spot and rating ownership follows the session and no test notifications are sent", async () => {
   const setup = await setupOtherUserSessionDatabase();
   cleanup = setup.cleanup;
   const delivery = mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }));
@@ -55,5 +55,6 @@ test("create mutations use the session user as owner", async () => {
 
   const fetchedWing = await caller.public.getWing({ wingId: wing.id });
   expect(fetchedWing.user.id).toBe(setup.otherUser.id);
+  await caller.public.sendFeedback({ email: "tester@example.com", message: "Test feedback" });
   expect(delivery.mock.callCount()).toBe(0);
 });

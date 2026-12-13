@@ -1,7 +1,5 @@
-import React from "react";
 import { useForm } from "react-hook-form";
-import { sendEmail } from "../lib/sendEmail";
-import { siteConfig } from "../siteConfig";
+import { trpc } from "../utils/trpc";
 import router from "next/router";
 import { Loading } from "./Loading";
 import { Button } from "@/components/ui/button";
@@ -10,19 +8,18 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 export const Contact = ({ userEmail }: { userEmail: string | undefined }) => {
-  const [submitting, setSubmitting] = React.useState(false);
+  const feedback = trpc.public.sendFeedback.useMutation({
+    onSuccess: () => { void router.push("/thanks"); },
+  });
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({ defaultValues: { email: userEmail || "", message: "" } });
 
-  const onSubmit = async (data: { email: string; message: string }) => {
-    setSubmitting(true);
-    await sendEmail({ subject: `${siteConfig.title} Feedback`, ...data });
-    setSubmitting(false);
-    router.push("/thanks");
-  };
+  const submit = handleSubmit(({ email, message }) => {
+    feedback.mutate({ email: userEmail || email, message });
+  });
 
   return (
     <details className="rounded-lg border bg-card p-4">
@@ -34,7 +31,7 @@ export const Contact = ({ userEmail }: { userEmail: string | undefined }) => {
           I&apos;m always looking to improve the site. If you have any feedback,
           please let me know!
         </p>
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
+        <form onSubmit={submit} className="grid gap-4">
           {!userEmail ? (
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
@@ -60,9 +57,10 @@ export const Contact = ({ userEmail }: { userEmail: string | undefined }) => {
               <p className="text-sm text-destructive">This field is required</p>
             )}
           </div>
-          <Button type="submit" disabled={submitting}>
-            {submitting ? <Loading scale={0.3} /> : "Send Email"}
+          <Button type="submit" disabled={feedback.isPending}>
+            {feedback.isPending ? <Loading scale={0.3} /> : "Send Email"}
           </Button>
+          {feedback.isError && <p role="alert">Could not submit feedback. Check your email and try again.</p>}
           {Object.keys(errors).length > 0 &&
             Object.entries(errors).map(([key, error]) => (
               <div key={key}>

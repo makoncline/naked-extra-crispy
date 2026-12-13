@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
-import { sendEmail } from "../../../lib/sendEmail";
+import { sendEmail } from "../../sendEmail";
 import { env } from "../../../env/server.mjs";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
 

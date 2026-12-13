@@ -35,6 +35,7 @@ jobs:
         run: pnpm run build:post-to-instagram
       - name: Run post-to-instagram script
         env:
+          EMAILS_ENABLED: "true"
           IG_USERNAME: ${{ secrets.IG_USERNAME }}
           IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
           NAKEDEXTRACRISPY_AUTH_KEY: ${{ secrets.NAKEDEXTRACRISPY_AUTH_KEY }}
