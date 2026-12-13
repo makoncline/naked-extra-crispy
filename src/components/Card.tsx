@@ -11,7 +11,7 @@ const Card = ({ children, hover, ...rest }: CardProps) => {
   return (
     <article
       className={cn(
-        "grid overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm md:grid-cols-2",
+        "grid min-w-0 overflow-hidden rounded-lg border-[3px] bg-card text-card-foreground shadow-[4px_4px_var(--ink)] md:grid-cols-2",
         hover && "transition-colors hover:bg-card/80"
       )}
       {...rest}
@@ -27,7 +27,7 @@ const Body = ({
   ...props
 }: React.ComponentProps<"div">) => {
   return (
-    <div className={cn("flex flex-col gap-4 p-4 md:p-6", className)} {...props}>
+    <div className={cn("flex min-w-0 flex-col gap-5 p-5 wrap-anywhere md:p-7", className)} {...props}>
       {children}
     </div>
   );

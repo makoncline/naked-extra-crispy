@@ -1,34 +1,42 @@
-import Link from "next/link";
+import { ArrowDown, Dices } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/router";
 import { siteConfig } from "../siteConfig";
-import { LogoSVG } from "./LogoSvg";
-import { Button } from "@/components/ui/button";
+import { type RouterOutputs } from "../utils/trpc";
+import rooster from "../../public/rooster.webp";
+import wordmark from "../../public/wordmark.webp";
 
-export const Hero = () => {
-  const { title, description } = siteConfig;
+export const Hero = ({
+  spots = [],
+}: {
+  spots?: RouterOutputs["public"]["getAllSpots"];
+}) => {
+  const router = useRouter();
+  const roll = () => {
+    const spot = spots[Math.floor(Math.random() * spots.length)];
+    if (spot) void router.push(`/spots/${spot.id}`);
+  };
+
   return (
-    <div className="grid gap-5">
-      <div className="grid items-center gap-4 md:grid-cols-2">
-        <section className="grid gap-5">
-          <h1 className="grid max-w-max gap-1 text-4xl leading-tight font-black md:text-5xl">
-            <div>{title}</div>
-            <div className="text-primary text-3xl md:text-4xl">{description}</div>
-          </h1>
-          <p className="text-muted-foreground">
-            Naked Extra Crispy. It&apos;s how we like our wings. Good wings are
-            crispy, but never breaded. They&apos;re tossed in buffalo sauce and come
-            with a dip. Housemade sauces are key. We&apos;re not a wing spot, but we
-            do wings right.
-          </p>
-        </section>
-        <div className="flex items-center justify-center p-4">
-          <LogoSVG />
+    <section className="poster">
+      <div className="page-width poster-art">
+        <h1>
+          <span className="sr-only">{siteConfig.title}</span>
+          <Image alt="" src={wordmark} preload unoptimized />
+        </h1>
+        <Image alt="" className="rooster" src={rooster} preload unoptimized />
+        <div className="poster-copy">
+          <p>We rate Buffalo wings. Crispy skin, house sauce, and absolutely zero breading.</p>
+          <div className="poster-actions">
+            <a href="#search" className="punch">
+              Find wings <ArrowDown aria-hidden="true" />
+            </a>
+            <button className="punch dice" disabled={!spots.length} onClick={roll}>
+              <Dices aria-hidden="true" /> Wing roulette
+            </button>
+          </div>
         </div>
       </div>
-      <div>
-        <Button asChild>
-          <Link href="#results">Show me the wings</Link>
-        </Button>
-      </div>
-    </div>
+    </section>
   );
 };

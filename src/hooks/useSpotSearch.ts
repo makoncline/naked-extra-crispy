@@ -33,34 +33,26 @@ export const useSpotSearch = ({
   const [selectedSpotId, setSelectedSpotId] = React.useState<string | null>(
     null
   );
-  const sortedAfterLocationEnabled = React.useRef(false);
 
-  const filtersFromUrl = normalizeLocationFilters(
-    parseFiltersFromQueryWithDefaults(router.query.filters, defaultFilterValues)
-  );
-  const reverseFromUrl = parseReverseFromQuery(router.query.reverse);
-  const sortByFromUrl = parseSortByFromQuery(router.query.sortBy, "rating");
-
-  const [filters, setFilters] = React.useState<FilterValues>(filtersFromUrl);
-  const [reverse, setReverse] = React.useState(reverseFromUrl);
-  const [sortBy, setSortBy] = React.useState<SortOrder>(sortByFromUrl);
-
+  const [edits, setEdits] = React.useState<Partial<FilterValues>>({});
+  const [order, setSortBy] = React.useState<SortOrder>();
+  const [reversed, setReverse] = React.useState<boolean>();
+  const preferNearby = React.useRef(false);
   const handleUserLocationEnabled = React.useCallback(() => {
-    if (!sortedAfterLocationEnabled.current) {
+    if (preferNearby.current) {
       setSortBy("distance");
-      setFilters((filters) => ({
-        ...normalizeLocationFilters(filters),
-        state: "",
-        city: "",
-        distance: "10",
-      }));
-      sortedAfterLocationEnabled.current = true;
+      setEdits((prev) => ({ ...prev, state: "", city: "", distance: "10" }));
+      preferNearby.current = false;
     }
-  }, [setFilters, setSortBy]);
+  }, [setEdits, setSortBy]);
 
-  const { userLocation, userLocationError, getUserLocation } = useUserLocation({
+  const { userLocation, userLocationError, getUserLocation: locate } = useUserLocation({
     onUserLocationEnabled: handleUserLocationEnabled,
   });
+  const getUserLocation = () => {
+    preferNearby.current = true;
+    locate();
+  };
   const defaultSortBy: SortOrder = userLocation ? "distance" : "rating";
   const defaultFilters = React.useMemo<FilterValues>(
     () => ({
@@ -70,7 +62,18 @@ export const useSpotSearch = ({
     [userLocation]
   );
 
+  const filters = React.useMemo(
+    () => normalizeLocationFilters({
+      ...parseFiltersFromQueryWithDefaults(router.query.filters, defaultFilters),
+      ...edits,
+    }),
+    [router.query.filters, defaultFilters, edits]
+  );
+  const reverse = reversed ?? parseReverseFromQuery(router.query.reverse);
+  const sortBy = order ?? parseSortByFromQuery(router.query.sortBy, defaultSortBy);
+
   React.useEffect(() => {
+    if (!router.isReady) return;
     const nextQueryValues = buildSearchStateQueryValues({
       filters,
       reverse,
@@ -120,12 +123,12 @@ export const useSpotSearch = ({
       if (!userLocation) {
         return true;
       }
-      const spotDistanceMeters = spotDistancesMap?.[spot.id]?.distance || null;
-      if (!spotDistanceMeters) {
-        return false;
-      }
+      const spotDistanceMeters = spotDistancesMap?.[spot.id]?.distance;
       if (filters.distance === "any") {
         return true;
+      }
+      if (spotDistanceMeters == null) {
+        return false;
       }
       const distanceFilterNumber = parseInt(filters.distance, 10);
       const spotDistanceMiles = convertMetersToMiles(spotDistanceMeters);
@@ -140,61 +143,65 @@ export const useSpotSearch = ({
       } else if (sortBy === "numWings") {
         result = spotA.numWings > spotB.numWings ? -1 : 1;
       } else if (sortBy === "distance") {
-        const spotADistance = spotDistancesMap?.[spotA.id]?.distance || null;
-        const spotBDistance = spotDistancesMap?.[spotB.id]?.distance || null;
-        if (userLocation && spotADistance && spotBDistance) {
-          result = spotADistance > spotBDistance ? 1 : -1;
-        } else if (spotADistance && !spotBDistance) {
-          result = -1;
-        } else if (!spotADistance && spotBDistance) {
-          result = 1;
+        const spotADistance = spotDistancesMap?.[spotA.id]?.distance;
+        const spotBDistance = spotDistancesMap?.[spotB.id]?.distance;
+        if (userLocation && spotADistance != null && spotBDistance != null) {
+          result = spotADistance - spotBDistance;
+        } else if (spotADistance != null) {
+          return -1;
+        } else if (spotBDistance != null) {
+          return 1;
         }
       }
       return reverse ? result : result * -1;
     });
 
-  const stateOptions = Array.from(
-    new Set(nameFilteredSpots.map((spot) => spot.state.trim()).filter(Boolean))
-  ).sort();
+  const stateCounts = new Map<string, number>();
+  for (const spot of nameFilteredSpots) {
+    const state = spot.state.trim();
+    if (state) stateCounts.set(state, (stateCounts.get(state) ?? 0) + 1);
+  }
+  const stateOptions = Array.from(stateCounts.keys()).sort();
   const cityOptions = Array.from(
     new Set(nameFilteredSpots.map((spot) => spot.city.trim()).filter(Boolean))
   ).sort();
 
   const handleChangeName = (value: string) => {
-    setFilters((prev) => ({ ...prev, name: value }));
+    setEdits((prev) => ({ ...prev, name: value }));
     setSelectedSpotId(null);
   };
-  const handleSelectState = (state: string) => {
-    const nextState = state === "__empty_state__" ? "" : state;
-    setFilters((prev) => ({
-      ...prev,
+  const handleSelectState = (nextState: string) => {
+    preferNearby.current = false;
+    setEdits({
+      ...filters,
       state: nextState,
-      city: nextState ? "" : prev.city,
-      distance: nextState ? "any" : prev.distance,
-    }));
+      city: nextState ? "" : filters.city,
+      distance: nextState ? "any" : filters.distance,
+    });
     setSelectedSpotId(null);
   };
-  const handleSelectCity = (city: string) => {
-    const nextCity = city === "__empty_city__" ? "" : city;
-    setFilters((prev) => ({
-      ...prev,
+  const handleSelectCity = (nextCity: string) => {
+    preferNearby.current = false;
+    setEdits({
+      ...filters,
       city: nextCity,
-      state: nextCity ? "" : prev.state,
-      distance: nextCity ? "any" : prev.distance,
-    }));
+      state: nextCity ? "" : filters.state,
+      distance: nextCity ? "any" : filters.distance,
+    });
     setSelectedSpotId(null);
   };
   const handleSelectDistance = (distance: string) => {
     const nextDistance = distance as DistanceFilterValues;
-    setFilters((prev) => ({
-      ...prev,
+    setEdits({
+      ...filters,
       distance: nextDistance,
-      state: nextDistance !== "any" ? "" : prev.state,
-      city: nextDistance !== "any" ? "" : prev.city,
-    }));
+      state: nextDistance !== "any" ? "" : filters.state,
+      city: nextDistance !== "any" ? "" : filters.city,
+    });
     setSelectedSpotId(null);
   };
   const handleSelectSortOrder = (nextSortBy: string) => {
+    preferNearby.current = false;
     setSortBy(nextSortBy as SortOrder);
     setSelectedSpotId(null);
   };
@@ -203,7 +210,9 @@ export const useSpotSearch = ({
     setSelectedSpotId(spotId);
   };
   const handleReset = () => {
-    setFilters(defaultFilters);
+    preferNearby.current = false;
+    setEdits(defaultFilters);
+    setSortBy(defaultSortBy);
     setReverse(true);
     setSelectedSpotId(null);
   };
@@ -227,6 +236,7 @@ export const useSpotSearch = ({
     setReverse,
     sortBy,
     spotDistancesMap,
+    stateCounts,
     stateOptions,
     userLocation,
     userLocationError,

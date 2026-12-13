@@ -1,164 +1,72 @@
 import Link from "next/link";
-import React from "react";
+import { useState } from "react";
+import { Map, Plus } from "lucide-react";
+import { type RouterOutputs } from "../utils/trpc";
+import { useSpotSearch } from "../hooks/useSpotSearch";
+import { ScrollToElement } from "./ScrollToElement";
+import { SpotSearchForm } from "./SpotSearchForm";
+import { MapDisplay } from "./MapDisplay";
 import { ImageDisplay } from "./ImageDisplay";
 import { SpotInfo } from "./SpotInfo";
-import { Card } from "./Card";
-import { type RouterOutputs } from "../utils/trpc";
-import { SpotMap } from "./SpotMap";
-import { ScrollToElement } from "./ScrollToElement";
-import { GoogleMapsApiProvider } from "./GoogleMapsApiProvider";
-import mapPlaceholder from "../../public/map-placeholder.webp";
-import Image from "next/image";
+import { RatingBadge } from "./RatingDisplay";
 import { Button } from "@/components/ui/button";
-import { stateLabelByValue, useSpotSearch } from "../hooks/useSpotSearch";
-import { SpotSearchForm } from "./SpotSearchForm";
 
 export const SpotsDisplay = ({
   spots = [],
+  startWithMap = false,
+  home = false,
 }: {
   spots?: RouterOutputs["public"]["getAllSpots"];
+  startWithMap?: boolean;
+  home?: boolean;
 }) => {
-  const [showMap, setShowMap] = React.useState(false);
-  const {
-    cityOptions,
-    filteredSpots,
-    filters,
-    getUserLocation,
-    handleChangeName,
-    handleReset,
-    handleSelectCity,
-    handleSelectDistance,
-    handleSelectSortOrder,
-    handleSelectSpot,
-    handleSelectState,
-    numFilteredSpots,
-    reverse,
-    selectedSpot,
-    selectedSpotId,
-    setReverse,
-    sortBy,
-    spotDistancesMap,
-    stateOptions,
-    userLocation,
-    userLocationError,
-  } = useSpotSearch({ spots });
+  const [showMap, setShowMap] = useState(startWithMap);
+  const search = useSpotSearch({ spots });
+  const { filteredSpots, spotDistancesMap, numFilteredSpots } = search;
+  const Heading = home ? "h2" : "h1";
 
   return (
-    <div>
-      <ScrollToElement id={"search"} />
-      <SpotSearchForm
-        cityOptions={cityOptions}
-        filteredSpots={filteredSpots}
-        filters={filters}
-        getUserLocation={getUserLocation}
-        handleChangeName={handleChangeName}
-        handleReset={handleReset}
-        handleSelectCity={handleSelectCity}
-        handleSelectDistance={handleSelectDistance}
-        handleSelectSortOrder={handleSelectSortOrder}
-        handleSelectState={handleSelectState}
-        numFilteredSpots={numFilteredSpots}
-        resultHref="#results"
-        reverse={reverse}
-        setReverse={setReverse}
-        sortBy={sortBy}
-        stateLabelByValue={stateLabelByValue}
-        stateOptions={stateOptions}
-        userLocation={userLocation}
-        userLocationError={userLocationError}
-      />
-
-      <div className="h-8" />
-
-      <section id="map" className="grid gap-4">
-        <h3 className="text-xl font-semibold">Map</h3>
-        {!showMap ? (
+    <section>
+      <div id="search" className="directory-title scroll-mt-6">
+        <Heading className="headline">{startWithMap ? "Wing map" : "Wing spots"}</Heading>
+        <span className="count" role="status">
+          {numFilteredSpots}<span className="sr-only"> spots</span>
+        </span>
+        {!startWithMap && (
           <button
             type="button"
-            onClick={() => setShowMap(true)}
-            className="w-full overflow-hidden rounded-lg border text-left transition-[box-shadow,border-color] focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Open interactive wing map"
+            aria-expanded={showMap}
+            onClick={() => setShowMap(!showMap)}
           >
-            <Image
-              src={mapPlaceholder}
-              alt="Map preview"
-              className="h-auto w-full"
-            />
+            <Map /> {showMap ? "Hide map" : "Show map"}
           </button>
-        ) : (
-          <>
-            <GoogleMapsApiProvider>
-              <SpotMap
-                spots={filteredSpots}
-                userLocation={
-                  userLocation
-                    ? {
-                        lat: userLocation?.coords.latitude,
-                        lng: userLocation?.coords.longitude,
-                      }
-                    : undefined
-                }
-                onSelectSpot={handleSelectSpot}
-                selectedSpotId={selectedSpotId}
+        )}
+        <Link href="/spots/add"><Plus /> Add a spot</Link>
+      </div>
+      <SpotSearchForm search={search} />
+      {showMap && <MapDisplay search={search} />}
+      <ScrollToElement id="search" />
+      <div id="results" className="spot-grid">
+        {filteredSpots.map((spot) => (
+          <article key={spot.id} id={spot.id} className="spot">
+            <div className="relative">
+              <ImageDisplay
+                imageKeys={spot.images.map((image) => image.key)}
+                name={spot.name}
+                spotId={spot.id}
               />
-            </GoogleMapsApiProvider>
-            {selectedSpot && (
-              <div className="grid gap-3">
-                <SpotInfo
-                  spot={selectedSpot}
-                  distance={spotDistancesMap?.[selectedSpot.id]?.display}
-                />
-                <Button asChild className="w-fit">
-                  <Link href={`/spots/${selectedSpot.id}`}>View</Link>
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      <div className="h-8" />
-
-      <section id="results" className="grid min-h-screen gap-4 scroll-mt-24">
-        <h3 className="text-xl font-semibold">Results</h3>
-        {filteredSpots && filteredSpots.length ? (
-          <div className="grid items-start gap-4">
-            {filteredSpots.map((spot) => (
-              <div key={spot.id} id={spot.id}>
-                <Card>
-                  <ImageDisplay imageKeys={spot.images.map((image) => image.key)} />
-                  <div className="flex flex-col justify-between gap-4 p-4 md:p-6">
-                    <SpotInfo
-                      spot={spot}
-                      distance={spotDistancesMap?.[spot.id]?.display}
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <Button asChild>
-                        <Link href={`/spots/${spot.id}`}>View</Link>
-                      </Button>
-                      <Button asChild variant="secondary">
-                        <Link href={`/spots/${spot.id}/addWing`}>+ Add rating</Link>
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            <p>There are no spots matching this search…</p>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild>
-                <Link href="/spots/add">Add a spot</Link>
-              </Button>
-              <Button onClick={handleReset} variant="destructive" type="reset">
-                Reset search and filters
-              </Button>
+              {!!spot.numWings && <RatingBadge rating={spot.rating} />}
             </div>
-          </div>
-        )}
-      </section>
-    </div>
+            <SpotInfo spot={spot} distance={spotDistancesMap?.[spot.id]?.display} />
+          </article>
+        ))}
+      </div>
+      {!numFilteredSpots && (
+        <div className="grid justify-items-start gap-4">
+          <p>No wing spots match this search.</p>
+          <Button onClick={search.handleReset}>Reset search and filters</Button>
+        </div>
+      )}
+    </section>
   );
 };

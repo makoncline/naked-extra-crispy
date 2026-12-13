@@ -22,16 +22,6 @@ export const toCloudinaryUrl = (imageId: string, size: number) =>
     },
   });
 
-export const toCloudinaryBlurUrl = (imageId: string) =>
-  buildUrl(imageId, {
-    ...baseOptions,
-    transformations: {
-      effect: { name: "blur", value: 1000 },
-      quality: 1,
-      format: "webp",
-    },
-  });
-
 export const toCloudinaryUrlForIg = (imageId: string) =>
   buildUrl(imageId, {
     ...baseOptions,

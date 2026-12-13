@@ -8,17 +8,17 @@ import { createServerSideHelpers } from "@trpc/react-query/server";
 import { createContextInner } from "../server/trpc/context";
 import { appRouter } from "../server/trpc/router/_app";
 import superjson from "superjson";
-import { MapDisplay } from "../components/MapDisplay";
+import { SpotsDisplay } from "../components/SpotsDisplay";
 import { siteConfig } from "../siteConfig";
 
 const Map: NextPage = () => {
   const { data: spots, status } = trpc.public.getAllSpots.useQuery();
   const isLoading = status === "pending";
   return (
-    <Layout>
-      <h1 className="text-3xl font-black">Wing Map</h1>
-      <div className="h-4" />
-      {isLoading ? <Loading /> : <MapDisplay spots={spots} />}
+    <Layout wide>
+      <div className="page-width py-10">
+        {isLoading ? <Loading /> : <SpotsDisplay spots={spots} startWithMap />}
+      </div>
     </Layout>
   );
 };

@@ -1,30 +1,35 @@
 import { Header } from "./Header";
 import { Navigation } from "./Navigation";
+import { siteConfig } from "../siteConfig";
 
 export const Layout = ({
   title,
   description,
   children,
+  wide = false,
 }: {
   title?: string;
   description?: string;
   children: React.ReactNode;
-}) => {
-  return (
-    <div className="mx-auto grid w-full max-w-3xl justify-items-start px-4">
-      <a
-        href="#main-content"
-        className="sr-only rounded-sm px-2 py-1 focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-background focus:text-foreground focus:ring-2 focus:ring-ring"
-      >
-        Skip to main content
-      </a>
-      <Header title={title} description={description} />
-      <Navigation />
-      <div className="h-8" />
-      <main id="main-content" className="w-full">
-        {children}
-      </main>
-      <div className="h-12" />
-    </div>
-  );
-};
+  wide?: boolean;
+}) => (
+  <>
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-background focus:p-2"
+    >
+      Skip to main content
+    </a>
+    <Header title={title} description={description} />
+    <Navigation />
+    <main id="main-content" className={wide ? "" : "page-width max-w-4xl py-10"}>
+      {children}
+    </main>
+    <footer className="site-footer">
+      <div className="page-width flex flex-wrap justify-between gap-2">
+        <strong>{siteConfig.title}</strong>
+        <span>{siteConfig.description}</span>
+      </div>
+    </footer>
+  </>
+);

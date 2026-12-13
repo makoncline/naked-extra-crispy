@@ -72,7 +72,7 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
             {
               url: wing.images[0]
                 ? toCloudinaryUrl(wing.images[0].key, 800)
-                : `${env.NEXT_PUBLIC_BASE_URL}/wings.webp`,
+                : `${env.NEXT_PUBLIC_BASE_URL}/mainWing.webp`,
               width: 800,
               height: 800,
               alt: `${spot.name} wings`,
@@ -94,13 +94,13 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         ]}
         publisher={{
           name: "Makon Cline",
-          logo: env.NEXT_PUBLIC_BASE_URL + "/logo.webp",
+          logo: env.NEXT_PUBLIC_BASE_URL + "/drumWing.webp",
         }}
         description={description}
         isAccessibleForFree={true}
       />
       <Layout>
-        <h1 className="text-3xl font-black">{spot.name}</h1>
+        <h1 className="mb-2">{spot.name}</h1>
         <div className="h-4" />
         <Button asChild>
           <Link href={`/spots/${spot.id}`}>View spot</Link>

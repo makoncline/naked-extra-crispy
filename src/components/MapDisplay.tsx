@@ -1,94 +1,57 @@
-import Link from "next/link";
-import { SpotInfo } from "./SpotInfo";
-import { type RouterOutputs } from "../utils/trpc";
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import { env } from "../env/client.mjs";
+import { type useSpotSearch } from "../hooks/useSpotSearch";
 import { SpotMap } from "./SpotMap";
 import { GoogleMapsApiProvider } from "./GoogleMapsApiProvider";
+import { SpotInfo } from "./SpotInfo";
+import { RatingBadge } from "./RatingDisplay";
 import { Button } from "@/components/ui/button";
-import { stateLabelByValue, useSpotSearch } from "../hooks/useSpotSearch";
-import { SpotSearchForm } from "./SpotSearchForm";
+
+const StateMap = dynamic(() => import("./StateMap"));
+const hasStreetMap = Boolean(env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
 
 export const MapDisplay = ({
-  spots = [],
+  search,
 }: {
-  spots?: RouterOutputs["public"]["getAllSpots"];
+  search: ReturnType<typeof useSpotSearch>;
 }) => {
-  const {
-    cityOptions,
-    filteredSpots,
-    filters,
-    getUserLocation,
-    handleChangeName,
-    handleReset,
-    handleSelectCity,
-    handleSelectDistance,
-    handleSelectSortOrder,
-    handleSelectSpot,
-    handleSelectState,
-    numFilteredSpots,
-    reverse,
-    selectedSpot,
-    selectedSpotId,
-    setReverse,
-    sortBy,
-    spotDistancesMap,
-    stateOptions,
-    userLocation,
-    userLocationError,
-  } = useSpotSearch({ spots });
+  const [streetMap, setStreetMap] = useState(hasStreetMap);
+  const { filteredSpots, selectedSpot, userLocation } = search;
 
   return (
-    <div className="grid gap-8">
-      <SpotSearchForm
-        cityOptions={cityOptions}
-        filteredSpots={filteredSpots}
-        filters={filters}
-        getUserLocation={getUserLocation}
-        handleChangeName={handleChangeName}
-        handleReset={handleReset}
-        handleSelectCity={handleSelectCity}
-        handleSelectDistance={handleSelectDistance}
-        handleSelectSortOrder={handleSelectSortOrder}
-        handleSelectState={handleSelectState}
-        numFilteredSpots={numFilteredSpots}
-        resultHref="#map"
-        reverse={reverse}
-        setReverse={setReverse}
-        sortBy={sortBy}
-        stateLabelByValue={stateLabelByValue}
-        stateOptions={stateOptions}
-        userLocation={userLocation}
-        userLocationError={userLocationError}
-      />
-
-      <section id="map" className="grid gap-4 scroll-mt-24">
-        <h3 className="text-xl font-semibold">Map</h3>
-        <GoogleMapsApiProvider>
-          <SpotMap
-            spots={filteredSpots}
-            userLocation={
-              userLocation
-                ? {
-                    lat: userLocation?.coords.latitude,
-                    lng: userLocation?.coords.longitude,
-                  }
-                : undefined
-            }
-            onSelectSpot={handleSelectSpot}
-            selectedSpotId={selectedSpotId}
-          />
-        </GoogleMapsApiProvider>
-        {selectedSpot && (
-          <div className="grid gap-3">
-            <SpotInfo
-              spot={selectedSpot}
-              distance={spotDistancesMap?.[selectedSpot.id]?.display}
+    <section id="map" className="mb-6 grid scroll-mt-4 gap-3">
+      {hasStreetMap && (
+        <Button variant="outline" className="w-fit" onClick={() => setStreetMap(!streetMap)}>
+          {streetMap ? "Browse by state" : "Street map"}
+        </Button>
+      )}
+      {streetMap ? (
+        <>
+          <GoogleMapsApiProvider>
+            <SpotMap
+              spots={filteredSpots}
+              userLocation={userLocation ? {
+                lat: userLocation.coords.latitude,
+                lng: userLocation.coords.longitude,
+              } : undefined}
+              onSelectSpot={search.handleSelectSpot}
+              selectedSpotId={search.selectedSpotId}
             />
-            <Button asChild className="w-fit">
-              <Link href={`/spots/${selectedSpot.id}`}>View</Link>
-            </Button>
-          </div>
-        )}
-      </section>
-    </div>
+          </GoogleMapsApiProvider>
+          {selectedSpot && (
+            <div className="flex items-start rounded-lg border-2 bg-card">
+              <SpotInfo
+                spot={selectedSpot}
+                distance={search.spotDistancesMap?.[selectedSpot.id]?.display}
+              />
+              {!!selectedSpot.numWings && (
+                <div className="mt-5 mr-4"><RatingBadge rating={selectedSpot.rating} /></div>
+              )}
+            </div>
+          )}
+        </>
+      ) : <StateMap search={search} />}
+    </section>
   );
 };

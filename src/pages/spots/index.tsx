@@ -15,10 +15,10 @@ const Home: NextPage = () => {
   const { data: spots, status } = trpc.public.getAllSpots.useQuery();
   const isLoading = status === "pending";
   return (
-    <Layout>
-      <h1 className="text-3xl font-black">Spots</h1>
-      <div className="h-4" />
-      {isLoading ? <Loading /> : <SpotsDisplay spots={spots} />}
+    <Layout wide>
+      <div className="page-width py-10">
+        {isLoading ? <Loading /> : <SpotsDisplay spots={spots} />}
+      </div>
     </Layout>
   );
 };

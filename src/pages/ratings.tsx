@@ -36,7 +36,7 @@ const Wings = () => {
         }}
       />
       <Layout>
-        <h1 className="text-3xl font-black">Wings</h1>
+        <h1>Wing ratings</h1>
         <div className="h-4" />
         <WingsDisplay wings={wings} showSpotName={true} />
       </Layout>

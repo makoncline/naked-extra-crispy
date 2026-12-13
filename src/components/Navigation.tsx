@@ -1,63 +1,63 @@
 import { signIn, signOut, useSession } from "next-auth/react";
-import Link from "next/link";
-import { Loading } from "./Loading";
-import { DrumSvg } from "./DrumSvg";
 import { useRouter } from "next/router";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import Image from "next/image";
+import Link from "next/link";
+import { Map, MapPin, Star, UserRound } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { siteConfig } from "../siteConfig";
+import drum from "../../public/drumWing.webp";
+
+const links = [
+  { href: "/spots", label: "Spots", icon: MapPin },
+  { href: "/ratings", label: "Ratings", icon: Star },
+  { href: "/map", label: "Map", icon: Map },
+];
 
 export const Navigation = () => {
-  const router = useRouter();
-  const showLogoText = router.pathname !== "/";
+  const { pathname } = useRouter();
   const { data: session, status } = useSession();
-  const isLoading = status === "loading";
-
-  const navLink = (href: string, label: string) => (
-    <Link
-      href={href}
-      className={cn(
-        "text-sm text-muted-foreground hover:text-foreground",
-        router.pathname === href && "text-foreground underline"
-      )}
-    >
-      {label}
-    </Link>
-  );
 
   return (
-    <div className="grid w-full grid-cols-[auto_1fr] gap-4 pt-2">
-      <div className="flex flex-wrap items-center gap-4 max-[420px]:flex-col max-[420px]:items-start">
-        <Link href="/" className="flex items-center gap-2 no-underline">
-          <DrumSvg />
-          {showLogoText && (
-            <div className="flex flex-col gap-0 leading-none text-muted-foreground">
-              <span className="text-xl font-black">Naked</span>
-              <span className="text-xs font-extrabold">Extra Crispy</span>
-            </div>
-          )}
+    <header className="masthead">
+      <nav className="page-width" aria-label="Main">
+        <Link href="/" className="brand" aria-label={siteConfig.title}>
+          <Image src={drum} alt="" width={56} unoptimized />
+          <span className="ink">NXC</span>
         </Link>
-        <div className="flex items-center gap-3">
-          {navLink("/spots", "Spots")}
-          {navLink("/ratings", "Ratings")}
-          {navLink("/map", "Map")}
+        <div className="nav-links">
+          {links.map(({ href, label, icon: Icon }) => (
+            <Link
+              href={href}
+              key={href}
+              aria-current={pathname === href ? "page" : undefined}
+            >
+              <Icon aria-hidden="true" /> {label}
+            </Link>
+          ))}
         </div>
-      </div>
-      <div className="justify-self-end text-right text-sm">
         {session ? (
-          <div className="flex flex-col items-end gap-1">
-            <span className="text-muted-foreground">{session.user?.email}</span>
-            <Button variant="ghost" size="sm" onClick={() => signOut()}>
-              Sign out
-            </Button>
-          </div>
-        ) : isLoading ? (
-          <Loading scale={0.5} />
+          <DropdownMenu>
+            <DropdownMenuTrigger className="sign-in">
+              <UserRound aria-hidden="true" /> Account
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{session.user?.email}</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : (
-          <Button size="sm" onClick={() => signIn("google")}>
-            Sign in
-          </Button>
+          <button
+            className="sign-in"
+            disabled={status === "loading"}
+            onClick={() => signIn("google")}
+          >
+            <UserRound aria-hidden="true" /> Sign in
+          </button>
         )}
-      </div>
-    </div>
+      </nav>
+    </header>
   );
 };

@@ -1,7 +1,10 @@
 import { type AppType } from "next/app";
 import { type Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
+import "@fontsource/anton/latin-400.css";
+import "@fontsource-variable/archivo";
 import "../styles/globals.css";
+import "../styles/guide.css";
 import { trpc } from "../utils/trpc";
 import { DefaultSeo } from "../components/Seo";
 import { siteConfig } from "../siteConfig";
@@ -27,9 +30,9 @@ const MyApp: AppType<{ session: Session | null }> = ({
           description: siteConfig.description,
           images: [
             {
-              url: `${env.NEXT_PUBLIC_BASE_URL}/nxcLogoWithBg.webp`,
-              width: 400,
-              height: 400,
+              url: `${env.NEXT_PUBLIC_BASE_URL}/share.webp`,
+              width: 1200,
+              height: 630,
               alt: `${siteConfig.title} logo`,
               type: "image/webp",
             },
