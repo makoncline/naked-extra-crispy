@@ -23,6 +23,7 @@ import superjson from "superjson";
 import { env } from "../../../env/client.mjs";
 import { RatingDisplay } from "../../../components/RatingDisplay";
 import { NextSeo } from "../../../components/Seo";
+import { ArrowDown, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/formatDate";
 
@@ -62,7 +63,7 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
             {
               url: spot.images[0]
                 ? toCloudinaryUrl(spot.images[0].key, 800)
-                : `${env.NEXT_PUBLIC_BASE_URL}/wings.webp`,
+                : `${env.NEXT_PUBLIC_BASE_URL}/mainWing.webp`,
               width: 800,
               height: 800,
               alt: `${name} wings`,
@@ -99,7 +100,7 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         servesCuisine={["Chicken Wings", "Buffalo Wings"]}
       />
       <Layout title={`${name} - Naked Extra Crispy`}>
-        <h1 className="text-3xl font-black">{spot.name}</h1>
+        <h1>{spot.name}</h1>
         <div className="h-8" />
         <Card>
           <ImageDisplay
@@ -107,46 +108,38 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
             priority
           />
           <Card.Body className="justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-muted-foreground">
-                  {spot.city}, {spot.state}
-                </p>
-                {spot.place && (
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${spot.place.name}&query_place_id=${spot.place.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Open ${spot.name} in Google Maps`}
-                  >
-                    📍
-                  </a>
-                )}
-              </div>
-              {spot.rating ? (
-                <RatingDisplay rating={spot.rating} />
+            <div className="grid gap-5">
+              {spot.place ? (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.place.name)}&query_place_id=${spot.place.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 font-bold"
+                  aria-label={`Open ${name} in Google Maps`}
+                >
+                  <MapPin className="shrink-0 text-destructive" />
+                  {spot.place.address || `${spot.city}, ${spot.state}`}
+                </a>
               ) : (
-                <span>🚫 No ratings</span>
+                <p>{spot.city}, {spot.state}</p>
               )}
-              {spot.numWings > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {spot.numWings.toLocaleString()} ratings
-                </p>
-              )}
+              {spot.numWings > 0 && <RatingDisplay rating={spot.rating} />}
             </div>
-            <div className="grid gap-2">
-              <Button asChild>
-                <Link href={`#results`}>Show me the wings</Link>
-              </Button>
-              <Button asChild variant="secondary">
-                <Link href={`/spots/${spotId}/addWing`}>+ Add rating</Link>
+            <div className="grid gap-3">
+              {spot.numWings > 0 && (
+                <Button asChild size="lg">
+                  <Link href="#results">
+                    Read {spot.numWings} {spot.numWings === 1 ? "rating" : "ratings"} <ArrowDown />
+                  </Link>
+                </Button>
+              )}
+              <Button asChild variant="secondary" size="lg">
+                <Link href={`/spots/${spotId}/addWing`}><Plus /> Add rating</Link>
               </Button>
             </div>
           </Card.Body>
         </Card>
-        <div className="h-8" />
-        <h2 className="text-2xl font-semibold">Wings</h2>
-        <div className="h-4" />
+        <h2 className="headline mt-12 mb-5">Wing ratings</h2>
         <WingsDisplay wings={wings} />
       </Layout>
     </>

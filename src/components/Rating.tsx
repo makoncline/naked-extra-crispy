@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@/lib/utils";
+import { Flame as FlameIcon } from "lucide-react";
 
 export const Rating = ({
   onChange = () => {},
@@ -30,6 +30,7 @@ export const Rating = ({
               onClick={() => handleChange(value)}
               type="button"
               disabled={Boolean(displayValue)}
+              aria-pressed={value === rating}
               aria-label={`Rate ${value} out of 10`}
               className="min-w-0 rounded-sm p-0.5"
             >
@@ -46,5 +47,5 @@ export const Rating = ({
 };
 
 const Flame = ({ gray = false }: { gray?: boolean }) => (
-  <span className={cn("text-xl sm:text-2xl", gray && "grayscale")}>🔥</span>
+  <FlameIcon className="w-full max-w-7" fill={gray ? "var(--muted)" : "var(--hot)"} />
 );

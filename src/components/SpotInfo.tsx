@@ -1,43 +1,43 @@
-import { RouterOutputs } from "../utils/trpc";
-import { RatingDisplay } from "./RatingDisplay";
+import Link from "next/link";
+import { ArrowUpRight, MapPin, Plus } from "lucide-react";
+import { type RouterOutputs } from "../utils/trpc";
 
-type SpotInfoSpot = Pick<
-  RouterOutputs["public"]["getAllSpots"][number],
-  "name" | "city" | "state" | "place" | "rating" | "numWings"
->;
+type Spot = RouterOutputs["public"]["getAllSpots"][number];
 
 export const SpotInfo = ({
   spot,
   distance,
 }: {
-  spot: SpotInfoSpot;
-  distance?: string | null;
+  spot: Spot;
+  distance?: string;
 }) => {
+  const { name, id, city, state, place, numWings } = spot;
+  const location = [city, state, distance].filter(Boolean).join(", ");
+
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h4 className="text-lg font-semibold">{spot.name}</h4>
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-muted-foreground">
-            {spot.city}, {spot.state}
-          </p>
-          {spot.place && (
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${spot.place.name}&query_place_id=${spot.place.id}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open ${spot.name} in Google Maps`}
-            >
-              📍 {distance && `${distance}`}
-            </a>
-          )}
-        </div>
-        {spot.rating ? <RatingDisplay rating={spot.rating} /> : <span>🚫 No ratings</span>}
-        {spot.numWings > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {spot.numWings.toLocaleString()} ratings
-          </p>
-        )}
+    <div className="spot-info">
+      <h3>
+        <Link href={`/spots/${id}`} prefetch={false}>
+          {name} <ArrowUpRight aria-hidden="true" />
+        </Link>
+      </h3>
+      {place ? (
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}&query_place_id=${place.id}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open ${name} in Google Maps, ${location}`}
+        >
+          <MapPin size={16} /> {location}
+        </a>
+      ) : <span>{location}</span>}
+      <div className="spot-actions">
+        <Link href={`/spots/${id}#results`} prefetch={false}>
+          {numWings || "No"} {numWings === 1 ? "rating" : "ratings"}
+        </Link>
+        <Link href={`/spots/${id}/addWing`} prefetch={false}>
+          <Plus size={16} /> Add rating
+        </Link>
       </div>
     </div>
   );

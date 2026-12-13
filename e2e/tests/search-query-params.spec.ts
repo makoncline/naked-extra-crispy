@@ -127,6 +127,11 @@ for (const route of ["/spots", "/map"]) {
     await expect.poll(() => getNormalizedFiltersFromUrl(page.url()).state).not.toBe("");
     await expect.poll(() => getNormalizedFiltersFromUrl(page.url()).distance).toBe("any");
 
+    const chosenState = getNormalizedFiltersFromUrl(page.url()).state;
+    await page.reload();
+    await expect(page.locator("#state")).not.toContainText("Pick a state");
+    expect(getNormalizedFiltersFromUrl(page.url()).state).toBe(chosenState);
+
     await openSelect(page, "#city");
     await expect(firstOpenListboxOption(page, "Select a city")).toBeVisible();
     await firstOpenListboxOption(page, "Select a city").click();

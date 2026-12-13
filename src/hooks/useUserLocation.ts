@@ -12,7 +12,11 @@ export const useUserLocation = ({
 
   const getUserLocation = React.useCallback(() => {
     navigator.geolocation.getCurrentPosition(
-      setUserLocation,
+      (position) => {
+        setUserLocation(position);
+        setUserLocationError(null);
+        onUserLocationEnabled();
+      },
       setUserLocationError,
       {
         maximumAge: Infinity,
@@ -20,7 +24,6 @@ export const useUserLocation = ({
         enableHighAccuracy: true, // doesn't work consisently wihtout this
       }
     );
-    onUserLocationEnabled();
   }, [onUserLocationEnabled]);
 
   React.useEffect(() => {

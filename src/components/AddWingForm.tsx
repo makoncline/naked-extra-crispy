@@ -119,8 +119,8 @@ export const AddWingForm = ({
           <Textarea
             aria-label="review"
             {...register("review")}
-            placeholder="I'm totally in love with these wings. They definitely have the best Buffalo wings in the neighborhood and arguably some of the best in the city. They are always crispy, sauce is just the right amount of spicy and tangy, and their blue cheese is divine."
-            className="min-h-[200px]"
+            placeholder="How was the crunch? Tell us about the sauce, the dip, and what you’d order next time."
+            className="min-h-32 bg-card text-base"
           />
           {!watchReview && (
             <span className="text-sm text-muted-foreground">
@@ -128,12 +128,12 @@ export const AddWingForm = ({
             </span>
           )}
           {watchReview && watchReview.length < 60 && (
-            <p className="text-sm text-amber-500">
+            <p className="text-sm text-amber-800">
               Don&apos;t leave us hanging - what else you got?
             </p>
           )}
           {watchReview && watchReview.length >= 60 && (
-            <p className="text-sm text-emerald-500">
+            <p className="text-sm text-emerald-800">
               Now you&apos;re rolling - got any more to add?
             </p>
           )}
@@ -141,7 +141,7 @@ export const AddWingForm = ({
       </form>
 
       <h2 className="text-xl font-semibold">Attach Photos</h2>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <div className="grid gap-2">
           <ImageUpload.Root
             id="main"

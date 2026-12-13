@@ -30,6 +30,31 @@ test("user can view the homepage", async ({ page }) => {
   await expect(subheading).toBeVisible();
 });
 
+test("phone visitors can find a wing spot and open its ratings", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(`#${spotId}`)).toBeAttached();
+  await page.getByRole("link", { name: "Find wings" }).click();
+  await expect(page.locator("#search")).toBeInViewport();
+  const firstSpot = page.locator("#results article").first();
+  const name = await firstSpot.getByRole("heading").innerText();
+  await firstSpot.getByRole("link", { name: /^View / }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name, { ignoreCase: true });
+  await expect(page.locator("#results")).toBeVisible();
+});
+
+test("wing roulette opens a spot from the directory", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(`#${spotId}`)).toBeAttached();
+  const destinations = await page.locator("#results h3 a").evaluateAll((links) =>
+    links.map((link) => link.getAttribute("href"))
+  );
+  await page.getByRole("button", { name: "Wing roulette" }).click();
+  await page.waitForURL(/\/spots\/[^/]+$/);
+  expect(destinations).toContain(new URL(page.url()).pathname);
+  await expect(page.getByRole("link", { name: "Add rating" })).toBeVisible();
+});
+
 test("catch-all API routes return JSON", async ({ request }) => {
   const sessionResponse = await request.get("/api/auth/session");
   expect(sessionResponse.status()).toBe(200);

@@ -1,26 +1,31 @@
+import { useEffect, useState } from "react";
+import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const scrollToId = (id: string) => {
-  const element = document.getElementById(id);
-  if (element) {
-    element.scrollIntoView({ behavior: "smooth" });
-  }
+  document.getElementById(id)?.scrollIntoView();
 };
 
 export const ScrollToElement = ({ id }: { id: string }) => {
-  const handleClick = () => {
-    scrollToId(id);
-  };
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(!!entry && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [id]);
 
-  return (
+  return visible ? (
     <Button
-      onClick={handleClick}
-      size="icon"
-      variant="secondary"
-      className="fixed right-3 bottom-3 z-50 opacity-70"
-      aria-label="scroll to section"
+      onClick={() => scrollToId(id)}
+      size="icon-lg"
+      className="fixed right-4 bottom-4 z-40 rounded-full shadow-lg"
+      aria-label="Back to search"
     >
-      ⬆
+      <ArrowUp />
     </Button>
-  );
+  ) : null;
 };

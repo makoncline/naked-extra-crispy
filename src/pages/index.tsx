@@ -19,16 +19,14 @@ const Home: NextPage = () => {
   const { data: session } = useSession();
   const isLoading = status === "pending";
   return (
-    <Layout>
-      <Hero />
-      <div className="h-8" />
-      <div>
-        <h2 className="text-2xl font-semibold">Spots</h2>
-        <div className="h-8" />
-        {isLoading ? <Loading /> : <SpotsDisplay spots={spots} />}
+    <Layout wide>
+      <Hero spots={spots} />
+      <div className="page-width py-7">
+        {isLoading ? <Loading /> : <SpotsDisplay spots={spots} home />}
+        <div className="mx-auto mt-12 max-w-xl">
+          <Contact userEmail={session?.user?.email || undefined} />
+        </div>
       </div>
-      <div className="h-12" />
-      <Contact userEmail={session?.user?.email || undefined} />
     </Layout>
   );
 };

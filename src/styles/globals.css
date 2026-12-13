@@ -46,40 +46,31 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root,
-.dark {
-  --radius: 0.625rem;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: #fd7e14;
-  --primary-foreground: oklch(0.129 0.042 264.695);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: #fd7e14;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: #fd7e14;
-  --sidebar-primary-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: #fd7e14;
+:root {
+  --ink: #13110e;
+  --hot: #ff571c;
+  --gold: #ffcc19;
+  --paper: #fff3d6;
+  --display: "Anton", Impact, sans-serif;
+  --radius: 0.5rem;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: #fffaf0;
+  --card-foreground: var(--ink);
+  --popover: var(--card);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--gold);
+  --secondary-foreground: var(--ink);
+  --muted: #f3e5c6;
+  --muted-foreground: #635442;
+  --accent: #ffe57a;
+  --accent-foreground: var(--ink);
+  --destructive: #b42e0d;
+  --border: var(--ink);
+  --input: var(--ink);
+  --ring: #ad2b00;
 }
 
 @layer base {
@@ -89,9 +80,25 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: "Archivo Variable", Arial, sans-serif;
   }
 
   a {
     @apply text-primary underline-offset-4 hover:underline;
+  }
+
+  button:not(:disabled), [role="option"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid #3454df;
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 }

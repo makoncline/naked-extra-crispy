@@ -2,9 +2,9 @@ import { Head, Html, Main, NextScript } from "next/document";
 
 export default function Document() {
   return (
-    <Html lang="en" className="dark" style={{ colorScheme: "dark" }}>
+    <Html lang="en">
       <Head>
-        <meta name="theme-color" content="#111525" />
+        <meta name="theme-color" content="#12100d" />
       </Head>
       <body className="antialiased">
         <Main />

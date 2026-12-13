@@ -1,6 +1,8 @@
 import React from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
+import { Search } from "lucide-react";
+import { InputGroupAddon } from "@/components/ui/input-group";
 import { RouterOutputs } from "../utils/trpc";
 import { Label } from "@/components/ui/label";
 import {
@@ -40,8 +42,8 @@ export const SpotAutocomplete = ({
   };
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor="spot-autocomplete">Name</Label>
+    <div className="spot-name min-w-0">
+      <Label htmlFor="spot-autocomplete" className="sr-only">Name</Label>
       <Combobox<AutoCompleteSpot>
         items={spots}
         inputValue={value}
@@ -55,7 +57,8 @@ export const SpotAutocomplete = ({
         <ComboboxInput
           id="spot-autocomplete"
           className="w-full"
-          placeholder="What's it called?"
+          placeholder="Search spots"
+          showTrigger={false}
           type="search"
           autoComplete="off"
           autoCorrect="off"
@@ -66,7 +69,11 @@ export const SpotAutocomplete = ({
           data-lpignore="true"
           data-1p-ignore="true"
           data-form-type="other"
-        />
+        >
+          <InputGroupAddon align="inline-start">
+            <Search />
+          </InputGroupAddon>
+        </ComboboxInput>
         <ComboboxContent>
           <ComboboxEmpty className="px-3 py-2 text-sm text-muted-foreground">
             No spots found. <Link href="/spots/add">Add new spot?</Link>
