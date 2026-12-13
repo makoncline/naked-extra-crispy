@@ -3,11 +3,13 @@ import { setupDatabase } from "../setup/setup";
 
 let cleanup: () => Promise<void> = async () => {};
 let spotId = "";
+let sessionToken = "";
 
 test.beforeEach(async () => {
   const setup = await setupDatabase();
   cleanup = setup.cleanup;
   spotId = setup.spot.id;
+  sessionToken = setup.sessionToken;
 });
 
 test.afterEach(async () => {
@@ -28,6 +30,21 @@ test("user can view the homepage", async ({ page }) => {
   // Check subheading
   const subheading = page.getByText("A site for wing enthusiasts");
   await expect(subheading).toBeVisible();
+});
+
+test("a signed-in visitor can open the account menu and sign out", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([
+    { name: "next-auth.session-token", value: sessionToken, url: baseURL },
+  ]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Account" })).toHaveCount(0);
 });
 
 test("phone visitors can find a wing spot and open its ratings", async ({ page }) => {
