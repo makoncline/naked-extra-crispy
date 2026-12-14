@@ -16,7 +16,7 @@ const Map: NextPage = () => {
   const isLoading = status === "pending";
   return (
     <Layout wide>
-      <div className="page-width py-10">
+      <div className="page-width pt-4 pb-8 sm:pt-7">
         {isLoading ? <Loading /> : <SpotsDisplay spots={spots} startWithMap />}
       </div>
     </Layout>

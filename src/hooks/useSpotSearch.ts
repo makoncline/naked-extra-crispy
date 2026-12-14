@@ -2,7 +2,6 @@ import { getDistance } from "geolib";
 import { useRouter } from "next/router";
 import React from "react";
 import { STATE_OPTIONS } from "../components/SelectStateOptions";
-import { scrollToId } from "../components/ScrollToElement";
 import { convertMetersToMiles, formatDistance } from "../lib/distance";
 import {
   type DistanceFilterValues,
@@ -26,14 +25,12 @@ export const stateLabelByValue: Map<string, string> = new Map(
 
 export const useSpotSearch = ({
   spots = [],
+  nearbyDistance = "10",
 }: {
   spots?: RouterOutputs["public"]["getAllSpots"];
+  nearbyDistance?: DistanceFilterValues;
 }) => {
   const router = useRouter();
-  const [selectedSpotId, setSelectedSpotId] = React.useState<string | null>(
-    null
-  );
-
   const [edits, setEdits] = React.useState<Partial<FilterValues>>({});
   const [order, setSortBy] = React.useState<SortOrder>();
   const [reversed, setReverse] = React.useState<boolean>();
@@ -41,12 +38,13 @@ export const useSpotSearch = ({
   const handleUserLocationEnabled = React.useCallback(() => {
     if (preferNearby.current) {
       setSortBy("distance");
-      setEdits((prev) => ({ ...prev, state: "", city: "", distance: "10" }));
+      setReverse(true);
+      setEdits((prev) => ({ ...prev, state: "", city: "", distance: nearbyDistance }));
       preferNearby.current = false;
     }
-  }, [setEdits, setSortBy]);
+  }, [nearbyDistance, setSortBy, setReverse, setEdits]);
 
-  const { userLocation, userLocationError, getUserLocation: locate } = useUserLocation({
+  const { userLocation, userLocationError, locating, getUserLocation: locate } = useUserLocation({
     onUserLocationEnabled: handleUserLocationEnabled,
   });
   const getUserLocation = () => {
@@ -57,9 +55,9 @@ export const useSpotSearch = ({
   const defaultFilters = React.useMemo<FilterValues>(
     () => ({
       ...defaultFilterValues,
-      distance: userLocation ? "10" : "any",
+      distance: userLocation ? nearbyDistance : "any",
     }),
-    [userLocation]
+    [userLocation, nearbyDistance]
   );
 
   const filters = React.useMemo(
@@ -110,13 +108,12 @@ export const useSpotSearch = ({
       });
     }, {} as Record<string, { distance: number; display: string }>);
 
-  const nameFilteredSpots = spots.filter((spot) =>
-    filters.name
-      ? spot.name.toLowerCase().includes(filters.name.toLowerCase())
-      : true
-  );
+  const matchingSpots = spots
+    .filter((spot) => spot.name.toLowerCase().includes(filters.name.toLowerCase()))
+    .filter((spot) => !filters.highScore || spot.rating >= 8)
+    .filter((spot) => !filters.multipleRatings || spot.numWings >= 2);
 
-  const filteredSpots = nameFilteredSpots
+  const filteredSpots = matchingSpots
     .filter((spot) => (filters.state ? spot.state === filters.state : true))
     .filter((spot) => (filters.city ? spot.city === filters.city : true))
     .filter((spot) => {
@@ -137,11 +134,11 @@ export const useSpotSearch = ({
     .sort((spotA, spotB) => {
       let result = 0;
       if (sortBy === "rating") {
-        result = spotA.rating > spotB.rating ? -1 : 1;
+        result = spotB.rating - spotA.rating || spotB.numWings - spotA.numWings;
       } else if (sortBy === "name") {
-        result = spotA.name > spotB.name ? 1 : -1;
+        result = spotA.name.localeCompare(spotB.name);
       } else if (sortBy === "numWings") {
-        result = spotA.numWings > spotB.numWings ? -1 : 1;
+        result = spotB.numWings - spotA.numWings;
       } else if (sortBy === "distance") {
         const spotADistance = spotDistancesMap?.[spotA.id]?.distance;
         const spotBDistance = spotDistancesMap?.[spotB.id]?.distance;
@@ -157,18 +154,17 @@ export const useSpotSearch = ({
     });
 
   const stateCounts = new Map<string, number>();
-  for (const spot of nameFilteredSpots) {
+  for (const spot of matchingSpots) {
     const state = spot.state.trim();
     if (state) stateCounts.set(state, (stateCounts.get(state) ?? 0) + 1);
   }
   const stateOptions = Array.from(stateCounts.keys()).sort();
   const cityOptions = Array.from(
-    new Set(nameFilteredSpots.map((spot) => spot.city.trim()).filter(Boolean))
+    new Set(matchingSpots.map((spot) => spot.city.trim()).filter(Boolean))
   ).sort();
 
   const handleChangeName = (value: string) => {
     setEdits((prev) => ({ ...prev, name: value }));
-    setSelectedSpotId(null);
   };
   const handleSelectState = (nextState: string) => {
     preferNearby.current = false;
@@ -178,7 +174,6 @@ export const useSpotSearch = ({
       city: nextState ? "" : filters.city,
       distance: nextState ? "any" : filters.distance,
     });
-    setSelectedSpotId(null);
   };
   const handleSelectCity = (nextCity: string) => {
     preferNearby.current = false;
@@ -188,9 +183,9 @@ export const useSpotSearch = ({
       state: nextCity ? "" : filters.state,
       distance: nextCity ? "any" : filters.distance,
     });
-    setSelectedSpotId(null);
   };
   const handleSelectDistance = (distance: string) => {
+    if (!distance) return;
     const nextDistance = distance as DistanceFilterValues;
     setEdits({
       ...filters,
@@ -198,28 +193,26 @@ export const useSpotSearch = ({
       state: nextDistance !== "any" ? "" : filters.state,
       city: nextDistance !== "any" ? "" : filters.city,
     });
-    setSelectedSpotId(null);
   };
   const handleSelectSortOrder = (nextSortBy: string) => {
+    if (!nextSortBy) return;
     preferNearby.current = false;
     setSortBy(nextSortBy as SortOrder);
-    setSelectedSpotId(null);
   };
-  const handleSelectSpot = (spotId: string) => {
-    scrollToId("map");
-    setSelectedSpotId(spotId);
+  const toggleRatingFilter = (key: "highScore" | "multipleRatings") => {
+    setEdits((prev) => ({ ...prev, [key]: !filters[key] }));
   };
   const handleReset = () => {
     preferNearby.current = false;
     setEdits(defaultFilters);
     setSortBy(defaultSortBy);
     setReverse(true);
-    setSelectedSpotId(null);
   };
 
   return {
     cityOptions,
     filteredSpots,
+    locating,
     filters,
     getUserLocation,
     handleChangeName,
@@ -227,14 +220,13 @@ export const useSpotSearch = ({
     handleSelectCity,
     handleSelectDistance,
     handleSelectSortOrder,
-    handleSelectSpot,
+    toggleRatingFilter,
     handleSelectState,
     numFilteredSpots: filteredSpots.length,
     reverse,
-    selectedSpot: spots.find((spot) => spot.id === selectedSpotId),
-    selectedSpotId,
     setReverse,
     sortBy,
+    spotCount: spots.length,
     spotDistancesMap,
     stateCounts,
     stateOptions,

@@ -88,6 +88,21 @@ async function seedTestDb() {
     },
   });
 
+  for (const { name, city, lng, ratings } of [
+    { name: "Lake Wings", city: "Buffalo", lng: -78.876, ratings: [8, 9] },
+    { name: "Lake Tavern", city: "Buffalo", lng: -78.87, ratings: [7] },
+    { name: "Lake Grill", city: "Rochester", lng: -77.61, ratings: [10] },
+  ]) {
+    const id = name.toLowerCase().replace(" ", "-");
+    await prisma.spot.create({
+      data: {
+        id, name, city, state: "NY", userId: user.id,
+        place: { create: { id, name, city, state: "NY", lat: city === "Buffalo" ? 42.88 : 43.16, lng } },
+        wings: { create: ratings.map((rating) => ({ userId: user.id, review: name, rating })) },
+      },
+    });
+  }
+
   const wing = await prisma.wing.create({
     data: {
       id: "test-wing",

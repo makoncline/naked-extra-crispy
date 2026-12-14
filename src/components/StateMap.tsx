@@ -3,11 +3,16 @@ import { states } from "../lib/states.json";
 
 export default function StateMap({
   search,
+  onPick,
 }: {
   search: ReturnType<typeof useSpotSearch>;
+  onPick?: () => void;
 }) {
   const { filters, stateCounts, handleSelectState } = search;
-  const pick = (state: string) => handleSelectState(filters.state === state ? "" : state);
+  const pick = (state: string) => {
+    handleSelectState(filters.state === state ? "" : state);
+    onPick?.();
+  };
 
   return (
     <div className="state-map">

@@ -35,6 +35,12 @@ const waitForNameFilter = async (page: Page, name: string) => {
   await expect.poll(() => getNormalizedFiltersFromUrl(page.url()).name).toBe(name);
 };
 
+const openFilters = async (page: Page, route: string) => {
+  if (route === "/map") {
+    await page.getByRole("button", { name: "Search and filters" }).click();
+  }
+};
+
 const firstOpenListboxOption = (page: Page, placeholder: string) =>
   page
     .getByRole("listbox")
@@ -74,6 +80,7 @@ for (const route of ["/spots", "/map"]) {
     page,
   }) => {
     await page.goto(route);
+    await openFilters(page, route);
 
     await expect.poll(() => new URL(page.url()).search).toBe("");
 
@@ -106,6 +113,7 @@ for (const route of ["/spots", "/map"]) {
     page,
   }) => {
     await page.goto(route);
+    await openFilters(page, route);
 
     const searchInput = page.getByRole("combobox", { name: "Name" });
     await searchInput.fill("qzxjv-no-match");
@@ -129,6 +137,7 @@ for (const route of ["/spots", "/map"]) {
 
     const chosenState = getNormalizedFiltersFromUrl(page.url()).state;
     await page.reload();
+    await openFilters(page, route);
     await expect(page.locator("#state")).not.toContainText("Pick a state");
     expect(getNormalizedFiltersFromUrl(page.url()).state).toBe(chosenState);
 
@@ -144,6 +153,7 @@ for (const route of ["/spots", "/map"]) {
 
     const chosenCity = getNormalizedFiltersFromUrl(page.url()).city;
     await page.reload();
+    await openFilters(page, route);
     await expect(page.locator("#city")).toContainText(chosenCity);
     expect(getNormalizedFiltersFromUrl(page.url()).city).toBe(chosenCity);
   });
@@ -167,6 +177,7 @@ test.describe("nearby defaults", () => {
       page,
     }) => {
       await page.goto(route);
+      await openFilters(page, route);
 
       await expect(page.locator("#distance")).toBeVisible();
 

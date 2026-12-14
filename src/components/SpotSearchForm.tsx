@@ -20,8 +20,10 @@ const onLocationChange = (emptyValue: string, select: (value: string) => void) =
 
 export const SpotSearchForm = ({
   search,
+  onPick,
 }: {
   search: ReturnType<typeof useSpotSearch>;
+  onPick?: (name: string) => void;
 }) => {
   const { filters, reverse, userLocation, userLocationError } = search;
 
@@ -36,6 +38,7 @@ export const SpotSearchForm = ({
         spots={search.filteredSpots}
         value={filters.name}
         setValue={search.handleChangeName}
+        onPick={onPick}
       />
       {userLocation ? (
         <Select value={filters.distance} onValueChange={search.handleSelectDistance}>
@@ -44,13 +47,13 @@ export const SpotSearchForm = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="any">Any distance</SelectItem>
-            {[5, 10, 25, 50, 100].map((miles) => (
+            {[3, 5, 10, 25, 50, 100].map((miles) => (
               <SelectItem key={miles} value={String(miles)}>{miles} miles</SelectItem>
             ))}
           </SelectContent>
         </Select>
-      ) : (
-        <button type="button" className="nearby" onClick={search.getUserLocation}>
+      ) : !onPick && (
+        <button type="button" className="nearby" disabled={search.locating} onClick={search.getUserLocation}>
           <LocateFixed size={18} /> Near me
         </button>
       )}
