@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Router tests run in Playwright workers, outside the Next.js web server.
+process.env.EMAILS_ENABLED = "false";
+
 export default defineConfig({
   testDir: "./e2e/tests",
   fullyParallel: false,
@@ -14,12 +17,13 @@ export default defineConfig({
   webServer: {
     command: "pnpm run start",
     url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: {
       DATABASE_URL: "file:./test.db",
       TURSO_DATABASE_URL: "file:./test.db",
       TURSO_DATABASE_TOKEN: "test-token",
       NODE_ENV: "test",
+      EMAILS_ENABLED: "false",
       NEXTAUTH_SECRET: "test-secret",
       NEXTAUTH_URL: "http://localhost:3000",
       NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "test-key",

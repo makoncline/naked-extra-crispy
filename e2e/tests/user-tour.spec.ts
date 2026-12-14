@@ -32,6 +32,21 @@ test("user can view the homepage", async ({ page }) => {
   await expect(subheading).toBeVisible();
 });
 
+test("feedback reaches the thank-you page without emailing during tests", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/send-email**", async (route) => {
+    attempts++;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/");
+  await page.getByText("Have feedback? Send me a message").click();
+  await page.getByLabel("Email", { exact: true }).fill("test@example.com");
+  await page.getByLabel("Message", { exact: true }).fill("Test feedback");
+  await page.getByRole("button", { name: "Send Email" }).click();
+  await expect(page).toHaveURL(/\/thanks$/);
+  expect(attempts).toBe(0);
+});
+
 test("a signed-in visitor can open the account menu and sign out", async ({
   page,
   context,

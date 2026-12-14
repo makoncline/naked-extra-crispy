@@ -35,6 +35,12 @@ const env = envSchema.parse(process.env);
 
 const ig = new IgApiClient();
 
+const notify = (subject: string, message: string) => {
+  if (process.env.NODE_ENV === "test" || process.env.EMAILS_ENABLED !== "true") return;
+  const query = new URLSearchParams({ subject, message });
+  void fetch(`${SEND_EMAIL_URL}?${query}`).catch(() => console.error("Email delivery failed"));
+};
+
 const main = async () => {
   try {
     const postData = await getPostData();
@@ -77,20 +83,12 @@ const main = async () => {
     }
     await markPosted(id);
 
-    const queryParams = new URLSearchParams();
-    queryParams.set("subject", `IG Post Success!`);
-    queryParams.set("message", `${NAKED_EXTRA_CRISPY_URL}/wings/${id}`);
-    fetch(`${SEND_EMAIL_URL}?${queryParams}`);
-    console.log("sent success email");
+    notify("IG Post Success!", `${NAKED_EXTRA_CRISPY_URL}/wings/${id}`);
   } catch (e) {
     console.log("~error", e);
     const message = getErrorMessage(e);
     console.error(message);
-    const queryParams = new URLSearchParams();
-    queryParams.set("subject", `IG Post Error!`);
-    queryParams.set("message", `${message}`);
-    fetch(`${SEND_EMAIL_URL}?${queryParams}`);
-    console.log("sent error email");
+    notify("IG Post Error!", message);
   }
 };
 

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { router, publicProcedure } from "../trpc";
+import { siteConfig } from "../../../siteConfig";
+import { sendEmail } from "../../sendEmail";
 import { limitToOneDecimal } from "../../../lib/limitToDecimal";
 import { Prisma } from "@prisma/client";
 
@@ -85,6 +87,10 @@ const defaultSpotListSelect = Prisma.validator<Prisma.SpotDefaultArgs>()({
 });
 
 export const publicRouter = router({
+  sendFeedback: publicProcedure
+    .input(z.object({ email: z.string().trim().email(), message: z.string().min(1) }))
+    .mutation(({ input }) => sendEmail({ subject: `${siteConfig.title} Feedback`, ...input })),
+
   getAllSpots: publicProcedure.query(async ({ ctx }) => {
     const spots = await ctx.prisma.spot.findMany(defaultSpotListSelect);
     const wingStats = await ctx.prisma.wing.groupBy({
