@@ -23,14 +23,20 @@ export const SpotAutocomplete = ({
   spots,
   value,
   setValue,
+  onPick,
 }: {
   spots: AutoCompleteSpot[];
   value: string;
   setValue: (value: string) => void;
+  onPick?: (name: string) => void;
 }) => {
   const router = useRouter();
   const handleSelectSpot = (selectedSpot: AutoCompleteSpot | null) => {
     if (!selectedSpot) {
+      return;
+    }
+    if (onPick) {
+      onPick(selectedSpot.name);
       return;
     }
     setTimeout(() => {

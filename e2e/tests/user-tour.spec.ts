@@ -83,8 +83,12 @@ test("wing roulette opens a spot from the directory", async ({ page }) => {
   );
   await page.getByRole("button", { name: "Wing roulette" }).click();
   await page.waitForURL(/\/spots\/[^/]+$/);
-  expect(destinations).toContain(new URL(page.url()).pathname);
-  await expect(page.getByRole("link", { name: "Add rating" })).toBeVisible();
+  const destination = new URL(page.url()).pathname;
+  expect(destinations).toContain(destination);
+  await expect(page.getByRole("heading", { name: "Wing ratings" })).toBeVisible();
+  const addRating = page.getByRole("link", { name: "Add rating" });
+  await expect(addRating).toBeVisible();
+  await expect(addRating).toHaveAttribute("href", `${destination}/addWing`);
 });
 
 test("catch-all API routes return JSON", async ({ request }) => {

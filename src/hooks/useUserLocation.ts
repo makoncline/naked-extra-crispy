@@ -5,37 +5,42 @@ export const useUserLocation = ({
 }: {
   onUserLocationEnabled: () => void;
 }) => {
-  const [userLocation, setUserLocation] =
-    React.useState<GeolocationPosition | null>(null);
-  const [userLocationError, setUserLocationError] =
-    React.useState<GeolocationPositionError | null>(null);
+  const [userLocation, setUserLocation] = React.useState<GeolocationPosition | null>(null);
+  const [userLocationError, setUserLocationError] = React.useState(false);
+  const [locating, setLocating] = React.useState(false);
 
   const getUserLocation = React.useCallback(() => {
+    if (!navigator.geolocation) {
+      setUserLocationError(true);
+      return;
+    }
+    setUserLocationError(false);
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        setLocating(false);
         setUserLocation(position);
-        setUserLocationError(null);
         onUserLocationEnabled();
       },
-      setUserLocationError,
-      {
-        maximumAge: Infinity,
-        timeout: 5000,
-        enableHighAccuracy: true, // doesn't work consisently wihtout this
-      }
+      () => {
+        setLocating(false);
+        setUserLocationError(true);
+      },
+      { maximumAge: 60000, timeout: 10000, enableHighAccuracy: true }
     );
   }, [onUserLocationEnabled]);
 
   React.useEffect(() => {
-    if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions
-        .query({ name: "geolocation" })
-        .then((permissionStatus) => {
-          if (permissionStatus.state === "granted") {
-            getUserLocation();
-          }
-        });
-    }
+    let active = true;
+    void navigator.permissions?.query({ name: "geolocation" })
+      .then(({ state }) => {
+        if (active && state === "granted") getUserLocation();
+      })
+      .catch(() => {
+        // Some browsers allow geolocation only after a tap.
+      });
+    return () => { active = false; };
   }, [getUserLocation]);
-  return { userLocation, userLocationError, getUserLocation };
+
+  return { userLocation, userLocationError, getUserLocation, locating };
 };

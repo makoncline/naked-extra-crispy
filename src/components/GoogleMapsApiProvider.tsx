@@ -6,24 +6,45 @@ const GoogleMapsApiContext = React.createContext<{
   isGoogleMapsApiReady: boolean;
 } | null>(null);
 
+declare global {
+  interface Window {
+    initMap?: () => void;
+    gm_authFailure?: () => void;
+  }
+}
+
 export const GoogleMapsApiProvider = ({
   children,
+  onError,
 }: {
   children: React.ReactNode;
+  onError?: () => void;
 }) => {
   const [isReady, setIsReady] = React.useState(false);
-  const initMap = () => {
-    setIsReady(true);
-  };
+
   React.useEffect(() => {
-    (window as any).initMap = initMap;
-  }, []);
+    window.initMap = () => setIsReady(true);
+    window.gm_authFailure = onError;
+    if (window.google?.maps?.Map) window.initMap();
+    return () => {
+      delete window.initMap;
+      delete window.gm_authFailure;
+    };
+  }, [onError]);
+
+  React.useEffect(() => {
+    if (isReady || !onError) return;
+    const timer = window.setTimeout(onError, 12000);
+    return () => window.clearTimeout(timer);
+  }, [isReady, onError]);
+
   return (
     <>
       <Script
         src={`https://maps.googleapis.com/maps/api/js?key=${env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}&callback=initMap&libraries=places`}
-        strategy="lazyOnload"
-        onReady={() => setIsReady(true)}
+        strategy="afterInteractive"
+        onReady={() => { if (window.google?.maps?.Map) setIsReady(true); }}
+        onError={onError}
       />
       <GoogleMapsApiContext.Provider value={{ isGoogleMapsApiReady: isReady }}>
         {children}

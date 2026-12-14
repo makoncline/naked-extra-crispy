@@ -1,12 +1,14 @@
 import type { ParsedUrlQuery, ParsedUrlQueryInput } from "querystring";
 
 export type SortOrder = "distance" | "rating" | "name" | "numWings";
-export type DistanceFilterValues = "5" | "10" | "25" | "50" | "100" | "any";
+export type DistanceFilterValues = "3" | "5" | "10" | "25" | "50" | "100" | "any";
 export type FilterValues = {
   name: string;
   state: string;
   city: string;
   distance: DistanceFilterValues;
+  highScore: boolean;
+  multipleRatings: boolean;
 };
 
 export const defaultFilterValues: FilterValues = {
@@ -14,6 +16,8 @@ export const defaultFilterValues: FilterValues = {
   state: "",
   city: "",
   distance: "any",
+  highScore: false,
+  multipleRatings: false,
 };
 
 export const normalizeLocationFilters = (filters: FilterValues): FilterValues => {
@@ -38,6 +42,7 @@ export const normalizeLocationFilters = (filters: FilterValues): FilterValues =>
 
 const SORT_ORDERS: readonly SortOrder[] = ["distance", "rating", "name", "numWings"];
 const DISTANCE_FILTER_VALUES: readonly DistanceFilterValues[] = [
+  "3",
   "5",
   "10",
   "25",
@@ -88,6 +93,8 @@ export const parseFiltersFromQueryWithDefaults = (
       distance: isDistanceFilterValue(parsedFilters.distance)
         ? parsedFilters.distance
         : defaultFilters.distance,
+      highScore: parsedFilters.highScore === true,
+      multipleRatings: parsedFilters.multipleRatings === true,
     };
   } catch {
     return { ...defaultFilters };
@@ -131,6 +138,8 @@ export const buildSearchStateQueryValues = ({
   if (filters.distance !== defaultFilters.distance) {
     filtersWithNonDefaultValues.distance = filters.distance;
   }
+  if (filters.highScore) filtersWithNonDefaultValues.highScore = true;
+  if (filters.multipleRatings) filtersWithNonDefaultValues.multipleRatings = true;
 
   return {
     filters:
