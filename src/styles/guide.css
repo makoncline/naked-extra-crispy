@@ -92,8 +92,8 @@
   isolation: isolate;
   overflow: clip;
   background:
-    repeating-conic-gradient(from 12deg at 71% 57%, #ffcd2d42 0deg 7deg, transparent 7deg 18deg),
-    radial-gradient(ellipse at 70% 57%, #ffbd19, #ff6517 50%, #ff4716);
+    repeating-conic-gradient(from 12deg, #ffcd2d42 0deg 7deg, transparent 7deg 18deg),
+    radial-gradient(ellipse, #ffbd19, #ff6517 50%, #ff4716);
 }
 
 .poster::before, .poster-art::before {
@@ -106,7 +106,7 @@
 .poster::before {
   inset: 0;
   background: radial-gradient(#a9250e 29%, transparent 33%) 0 0 / 7px 7px;
-  mask: radial-gradient(ellipse at 49% 55%, transparent 46%, #000a 86%);
+  mask: radial-gradient(ellipse, transparent 46%, #000a 86%);
 }
 
 .poster-art::before {
@@ -129,16 +129,9 @@
 
 .poster-art {
   position: relative;
-  display: grid;
-  grid-template-columns: 48% 52%;
-  align-items: center;
-}
-
-.poster-art h1 {
-  align-self: end;
-  width: 94%;
-  margin: 2.1rem 0 0 -1%;
-  z-index: 1;
+  width: min(86%, 33rem);
+  margin-inline: auto;
+  padding-block: clamp(1.5rem, 3vw, 2.25rem);
 }
 
 /* The Shred exports have a 4.5% margin on each side for ink spray. */
@@ -146,19 +139,9 @@
   scale: 1.09;
 }
 
-.rooster {
-  width: 103%;
-  max-width: none;
-  grid-area: 1 / 2 / 3 / 3;
-  margin: 2% 0 -5% 1%;
-  align-self: end;
-  user-select: none;
-}
-
 .poster-copy {
-  align-self: start;
-  padding: 1rem 0 2.2rem;
-  z-index: 1;
+  padding-block: 1.4rem .65rem;
+  text-align: center;
 }
 
 .poster-copy p {
@@ -166,13 +149,14 @@
   line-height: 1.32;
   font-weight: 820;
   max-width: 22em;
+  margin-inline: auto;
   text-wrap: balance;
 }
 
 .poster-actions {
   display: flex;
   gap: 1.2rem;
-  padding-left: .2rem;
+  justify-content: center;
   margin-top: 1.2rem;
 }
 
@@ -185,7 +169,7 @@
   border-radius: .2rem;
   color: var(--paper);
   background: var(--ink);
-  box-shadow: .17em .17em 0 var(--paper);
+  box-shadow: .17em .17em 0 var(--hot);
   transform: skew(-6deg);
   padding: .76em 1.3em;
   font: 400 clamp(1.05rem, 1.6vw, 1.42rem)/1 var(--display);
@@ -217,26 +201,19 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .punch, .rooster, .dice svg {
+  .punch, .dice svg {
     transition: transform 200ms ease-out;
   }
 
   .dice:hover svg {
     transform: rotate(90deg);
   }
-
-  .rooster:hover, .poster-art:has(.dice:hover) .rooster {
-    transform: rotate(-2deg) scale(1.02);
-  }
 }
 
 @media (max-width: 60rem) {
   .page-width { width: 92%; }
-  .poster-art h1 { margin-top: 1.5rem; }
   .poster-actions { gap: .8rem; margin-top: 1rem; }
-  .poster-copy { padding: 1rem 0 1.75rem; }
   .punch { padding-inline: .8em; }
-  .rooster { width: 106%; }
 }
 
 @media (max-width: 47.99rem) {
@@ -247,21 +224,7 @@
   .nav-links a, .sign-in { font-size: 1rem; }
   .nav-links svg { display: none; }
   .sign-in { min-height: 2.1rem; padding-inline: .55rem; gap: .3em; }
-  .poster-art {
-    grid-template-columns: 100%;
-    justify-items: center;
-    max-width: 28rem;
-  }
-  .rooster {
-    grid-area: 1 / 1;
-    width: 89%;
-    margin: 2.5% -6% -4% 0;
-    transform: rotate(-4deg);
-  }
-  .poster-art h1 { width: 94%; margin: -17% 0 0; }
-  .poster-copy { padding-top: .8rem; text-align: center; }
-  .poster-copy p { font-size: 1rem; margin-inline: auto; }
-  .poster-actions { justify-content: center; }
+  .poster-copy p { font-size: 1rem; }
   .punch { font-size: clamp(.97rem, 4.5vw, 1.25rem); }
   .poster::after { height: 1.375rem; background-size: 1.125rem 1.125rem; }
   .site-footer .page-width { justify-content: center; }

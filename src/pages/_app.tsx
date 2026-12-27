@@ -30,7 +30,7 @@ const MyApp: AppType<{ session: Session | null }> = ({
           description: siteConfig.description,
           images: [
             {
-              url: `${env.NEXT_PUBLIC_BASE_URL}/share.webp`,
+              url: `${env.NEXT_PUBLIC_BASE_URL}/share-logo.webp`,
               width: 1200,
               height: 630,
               alt: `${siteConfig.title} logo`,

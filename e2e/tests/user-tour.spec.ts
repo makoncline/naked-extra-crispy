@@ -19,17 +19,18 @@ test.afterEach(async () => {
 test("user can view the homepage", async ({ page }) => {
   await page.goto("/");
 
-  // Check page title
   await expect(page).toHaveTitle(/Naked Extra Crispy/);
 
-  // Check main heading
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toBeVisible();
   await expect(heading).toHaveText(/Naked Extra Crispy/);
 
-  // Check subheading
-  const subheading = page.getByText("A site for wing enthusiasts");
-  await expect(subheading).toBeVisible();
+  const artwork = page.locator(".poster img");
+  await expect(artwork).toHaveCount(1);
+  await expect(artwork).toHaveAttribute("src", /wordmark/);
+  await expect(artwork).toBeVisible();
+
+  await expect(page.getByText("A site for wing enthusiasts")).toBeVisible();
 });
 
 test("feedback reaches the thank-you page without emailing during tests", async ({ page }) => {
