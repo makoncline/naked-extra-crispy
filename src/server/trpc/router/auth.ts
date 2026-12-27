@@ -2,7 +2,6 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { sendEmail } from "../../sendEmail";
-import { env } from "../../../env/server.mjs";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
 
 export const authRouter = router({
@@ -40,15 +39,7 @@ export const authRouter = router({
             city: true,
           },
         });
-        void sendEmail({
-          subject: "New Spot!",
-          message: `
-            ${spot.name}<br>
-            ${spot.city}, ${spot.state}<br>
-            added by ${spot.user.name || spot.user.email}<br>
-            ${env.NEXT_PUBLIC_BASE_URL}/spots/${spot.id}
-          `,
-        });
+        void sendEmail({ spot, user: spot.user, address });
         return { id: spot.id };
       } catch (e: any) {
         const genericError = new Error(
@@ -149,17 +140,7 @@ export const authRouter = router({
           },
         },
       });
-      void sendEmail({
-        subject: "New Rating!",
-        message: `
-          ${wing.spot.name}<br>
-          ${wing.spot.city}, ${wing.spot.state}<br>
-          added by ${wing.user.name || wing.user.email}<br>
-          ${wing.rating}/10 🔥<br>
-          ${wing.review}<br>
-          ${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}
-        `,
-      });
+      void sendEmail({ spot: wing.spot, user: wing.user, wing });
       return wing;
     }),
   deleteWing: protectedProcedure
