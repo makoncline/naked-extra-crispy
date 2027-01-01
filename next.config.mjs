@@ -11,6 +11,9 @@ function defineNextConfig(config) {
 
 export default defineNextConfig({
   reactStrictMode: true,
+  experimental: {
+    scrollRestoration: true,
+  },
   images: {
     remotePatterns: [
       {

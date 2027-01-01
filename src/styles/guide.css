@@ -355,8 +355,6 @@
   box-shadow: 4px 4px var(--ink);
   border-radius: .6rem;
   overflow: hidden;
-  content-visibility: auto;
-  contain-intrinsic-height: auto 27rem;
 }
 
 .spot-info {
@@ -422,6 +420,7 @@
 
 .gallery.compact {
   aspect-ratio: 1.58;
+  content-visibility: auto;
   border-bottom: 3px solid;
   min-height: 0;
 }
