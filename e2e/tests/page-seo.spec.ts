@@ -11,7 +11,8 @@ for (const [path, canonical, title, description] of [
   ["/map?sortBy=name", "/map", /Buffalo wing map/, /Filter by city or score/],
   ["/ratings?sort=rating&show=20", "/ratings", /Buffalo wing reviews/, /scores out of 10/],
   ["/spots?sortBy=name", "/", /Buffalo wing spots/, /by city or state/],
-  ["/wings/test-wing", "/wings/test-wing", /Test Spot.*5\/10/, /^Test Review$/],
+  ["/wings/test-wing", "/wings/test-wing",
+    /^Test Spot in Test City, TS wing review – 5\/10 \(\d{1,2}\/\d{1,2}\/\d{4}\) \| Naked Extra Crispy$/, /^Test Review$/],
 ] as const) {
   test(`${path} serves one page title, description and canonical URL`, async ({ page, baseURL }) => {
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
@@ -68,6 +69,17 @@ test("the sitemap lists rated spots and their reviews with actual update times",
   expect(urls.has(`${baseURL}/wings/test-wing`)).toBe(true);
   expect(urls.get(`${baseURL}/wings/${wing.id}`)).toBe(wing.updatedAt.toISOString());
   expect(urls.get(`${baseURL}/spots/${spot.id}`)).toBe(wing.updatedAt.toISOString());
+});
+
+test("a review without a map place shows its city and exposes only the reviewer ID", async ({ page }) => {
+  await page.goto("/wings/test-wing", { waitUntil: "domcontentloaded" });
+  const main = page.getByRole("main");
+  await expect(main.getByText("Test City, TS")).toBeVisible();
+  await expect(main.getByRole("link", { name: /Google Maps|wing spots|schedule/ })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Add rating" })).toHaveAttribute("href", "/spots/test-spot/addWing");
+  const props = JSON.parse(await page.locator("#__NEXT_DATA__").innerText()).props.pageProps;
+  expect(props.trpcState.json.queries[0].state.data.user).toEqual({ id: "test-user-id" });
+  expect(JSON.stringify(props)).not.toContain("Test User");
 });
 
 test("the rating preview uses its own photo and has no article markup", async ({ page }) => {

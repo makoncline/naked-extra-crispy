@@ -14,7 +14,11 @@ import { useSession } from "next-auth/react";
 import { Layout } from "../../components/Layout";
 import { WingDisplay } from "../../components/WingDisplay";
 import { TruckSchedule, VenueNote } from "@/components/SpotInfo";
+import { cityGuideFor, cityGuides } from "@/lib/cityGuides";
 import { toCloudinaryOgUrl } from "@/lib/cloudinary";
+import { formatDate } from "@/lib/formatDate";
+import { trackVisit } from "@/lib/guideVisit";
+import { MapPin, Plus } from "lucide-react";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import { appRouter } from "../../server/trpc/router/_app";
 import { createContextInner } from "../../server/trpc/context";
@@ -66,7 +70,16 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
   };
   const { spot } = wing;
   const { closed, mobile } = spot.venue ?? {};
+  const guide = cityGuideFor({ ...spot, numWings: 1 });
   const location = mobile ? `the ${mobile.area}` : `${spot.city}, ${spot.state}`;
+  const directions = !closed && !mobile && spot.place && new URLSearchParams({
+    api: "1",
+    destination: `${spot.place.name}, ${location}`,
+    destination_place_id: spot.place.id,
+  });
+  const title = closed
+    ? `${spot.name} (closed) wing review – ${wing.rating}/10`
+    : `${spot.name} in ${location} wing review – ${wing.rating}/10 (${formatDate(wing.createdAt)})`;
   const photo = wing.images.find((image) => image.type === "main") ?? wing.images[0];
   const description = reviewExcerpt(
     wing.review.trim() ||
@@ -75,7 +88,7 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
   return (
     <>
       <NextSeo
-        title={`${spot.name}${closed ? " (closed)" : ""} wing review – ${wing.rating}/10 | ${siteConfig.title}`}
+        title={`${title} | ${siteConfig.title}`}
         description={description}
         canonical={closed ? undefined : `${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}`}
         noindex={closed}
@@ -90,14 +103,42 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         }}
       />
       <Layout>
+        {guide && (
+          <Link href={cityGuides[guide].path} className="mb-4 inline-block font-bold underline">
+            All {cityGuides[guide].area} wing spots
+          </Link>
+        )}
         <h1 className="mb-2 wrap-anywhere">{spot.name}</h1>
         <VenueNote venue={spot.venue} />
-        {mobile && <TruckSchedule name={spot.name} mobile={mobile} />}
-        <div className="h-4" />
-        <Button asChild>
-          <Link href={`/spots/${spot.id}`}>View spot</Link>
-        </Button>
-        <div className="h-8" />
+        {!closed && (mobile ? (
+          <TruckSchedule name={spot.name} mobile={mobile} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>{location}</span>
+            {directions && (
+              <a
+                href={`https://www.google.com/maps/dir/?${directions}`}
+                onClick={() => trackVisit("maps")}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1 font-bold underline"
+                aria-label={`Directions to ${spot.name} in Google Maps`}
+              >
+                <MapPin size={16} aria-hidden="true" /> Directions
+              </a>
+            )}
+          </div>
+        ))}
+        <div className="mt-4 mb-8 flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href={`/spots/${spot.id}`}>View spot</Link>
+          </Button>
+          {!closed && (
+            <Button asChild variant="secondary">
+              <Link href={`/spots/${spot.id}/addWing`}><Plus /> Add rating</Link>
+            </Button>
+          )}
+        </div>
         <WingDisplay wing={wing} />
         <div className="h-8" />
         {isCreator && (

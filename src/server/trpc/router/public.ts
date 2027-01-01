@@ -224,7 +224,10 @@ export const publicRouter = router({
         where: {
           id: input.wingId,
         },
-        ...defaultWingsSelect,
+        select: {
+          ...defaultWingsSelect.select,
+          user: { select: { id: true } },
+        },
       });
       return { ...wing, spot: normalizeSpot(wing.spot) };
     }),
