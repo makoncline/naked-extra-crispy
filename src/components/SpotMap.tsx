@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/router";
 import { getBoundsOfDistance } from "geolib";
 import Supercluster from "supercluster";
 import { useGoogleMapsApi } from "./GoogleMapsApiProvider";
@@ -86,7 +87,10 @@ function shortenLines(pins: ScorePin[]) {
 }
 
 function drawPins(layer: HTMLDivElement, projection: google.maps.MapCanvasProjection, map: google.maps.Map) {
-  const { clientWidth, clientHeight } = map.getDiv();
+  // Google can remove the map container before it reports an authentication error.
+  const container = map.getDiv();
+  if (!container) return;
+  const { clientWidth, clientHeight } = container;
   const points = Array.from(layer.children).flatMap((element) => {
     if (!(element instanceof HTMLElement)) return [];
     const latLng = new google.maps.LatLng(Number(element.dataset.lat), Number(element.dataset.lng));
@@ -233,16 +237,17 @@ export default function SpotMap({ search, spots, selectedId, onSelect, camera, o
   selectedId?: string;
   onSelect: (id: string) => void;
   camera?: MapViewport;
-  onViewport: (viewport: MapViewport) => void;
+  onViewport: (viewport: MapViewport | undefined) => void;
   fitRequest: number;
 }) {
   const { isGoogleMapsApiReady } = useGoogleMapsApi();
+  const ready = useRouter().isReady && isGoogleMapsApiReady;
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const { filters, userLocation, spotCount } = search;
 
   useEffect(() => {
-    if (!host.current || !isGoogleMapsApiReady) return;
+    if (!host.current || !ready) return;
     const map = new google.maps.Map(host.current, {
       center, zoom: 3, minZoom: 2, maxZoom,
       clickableIcons: false,
@@ -261,8 +266,9 @@ export default function SpotMap({ search, spots, selectedId, onSelect, camera, o
       idle.remove();
       google.maps.event.clearInstanceListeners(map);
       mapRef.current = null;
+      onViewport(undefined);
     };
-  }, [isGoogleMapsApiReady, onViewport]);
+  }, [ready, onViewport]);
 
   // A score or sort change must keep the neighborhood the visitor panned to.
   const frameSearch = useEffectEvent(() => {
@@ -270,14 +276,14 @@ export default function SpotMap({ search, spots, selectedId, onSelect, camera, o
   });
   useEffect(() => {
     frameSearch();
-  }, [isGoogleMapsApiReady, filters.name, filters.state, filters.city, filters.distance,
+  }, [ready, filters.name, filters.state, filters.city, filters.distance,
     userLocation, spotCount, fitRequest]);
 
   return (
     <>
       <div ref={host} className={styles.canvas} />
       {!camera && <div className={styles.loading} role="status"><Spinner /> Loading map</div>}
-      {camera && (
+      {ready && camera && (
         <PinLayer map={camera.map}>
           <SpotPins camera={camera} spots={spots} selectedId={selectedId} onSelect={onSelect} />
           {userLocation && (

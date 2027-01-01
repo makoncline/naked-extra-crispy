@@ -60,12 +60,12 @@ function GuideReview({ note, lastRatingYear }: SpotCard) {
     : note.earlier ? "Earlier review" : "Read review";
   return (
     <div className="max-w-full border-l-4 border-(--hot) pl-3">
-      <a href={`/wings/${encodeURIComponent(note.id)}`} className="flex-col">
+      <Link href={`/wings/${encodeURIComponent(note.id)}`} prefetch={false} className="flex-col">
         <blockquote className="self-start wrap-anywhere">“{note.text}”</blockquote>
         <span className="self-start text-sm font-semibold">
           <span className="underline">{label}</span> · {date}
         </span>
-      </a>
+      </Link>
     </div>
   );
 }

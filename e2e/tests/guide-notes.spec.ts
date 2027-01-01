@@ -20,8 +20,17 @@ for (const { path, name, year, score } of [
   });
 }
 
-test("a blank rating keeps the earlier quote and its own review link", async ({ page }) => {
-  await page.goto("/cities/co/denver");
+test("an earlier quote opens its own rating and Back restores the tagged guide filters", async ({ page }) => {
+  const tagged = "/cities/co/denver?c=guide-notes";
+  await page.goto(tagged);
+  const multiple = page.getByRole("button", { name: "2+ ratings" });
+  const engagement = page.waitForRequest((request) =>
+    request.url().endsWith("/api/visits") && request.postDataJSON().event === "engaged"
+  );
+  await multiple.click();
+  expect((await engagement).postDataJSON()).toMatchObject({ landing: "denver", campaign: "guide-notes" });
+  await expect(multiple).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(tagged);
   const card = page.getByRole("article").filter({ hasText: "Prost" });
   const review = card.getByRole("link", { name: /Read 2022 review/ });
   await expect(review.locator("blockquote")).toHaveText("“The pepper sauce stood out.”");
@@ -30,6 +39,10 @@ test("a blank rating keeps the earlier quote and its own review link", async ({ 
   await expect(page).toHaveURL(/\/wings\/[^/]+$/);
   await expect(page.getByRole("article")).toContainText("The pepper sauce stood out.");
   await expect(page.getByRole("article")).toContainText("6/1/2022");
+  await page.goBack();
+  await expect(page).toHaveURL(tagged);
+  await expect(multiple).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("article h3")).toHaveText(["Cherry Creek Grill", "Prost"]);
 });
 
 test("the spot directory keeps its compact cards", async ({ page }) => {

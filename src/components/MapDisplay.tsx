@@ -59,6 +59,10 @@ export const MapDisplay = ({ search, onHide }: {
   const hasPins = filteredSpots.some(({ place }) => place);
   const count = unavailable ? "spots" : "in view";
   const directory = { pathname: "/spots", query: { filters: JSON.stringify(filters) } };
+  const directoryClass = mobileOnly ? "underline" : undefined;
+  const directoryAction = onHide
+    ? <button type="button" className={directoryClass} onClick={onHide}>View in directory</button>
+    : <Link className={directoryClass} href={directory}>View in directory</Link>;
 
   return (
     <section id="search" className={styles.explorer} aria-label="Wing map">
@@ -141,7 +145,7 @@ export const MapDisplay = ({ search, onHide }: {
             <StateMap search={search} onPick={() => setPanel("map")} />
           </div>
         )}
-        {!unavailable && (
+        {!unavailable && !mobileOnly && (
           <div className={styles.street} inert={showList || statesOpen}>
             <GoogleMapsApiProvider onError={handleMapError}>
               <SpotMap
@@ -169,15 +173,14 @@ export const MapDisplay = ({ search, onHide }: {
             {noMatches && <button type="button" onClick={reset}>Reset filters</button>}
             {nearby && <button type="button" onClick={() => search.handleSelectDistance("any")}>Any distance</button>}
             {!noMatches && hasPins && <button type="button" onClick={() => setFitRequest((n) => n + 1)}>Show all matches</button>}
-            {!noMatches && !hasPins && <Link href={directory}>View in directory</Link>}
+            {!noMatches && !hasPins && directoryAction}
           </div>
         )}
       </div>
 
       {mobileOnly ? (
         <p role="status">
-          Mobile spots have no fixed location.{" "}
-          <Link className="underline" href={directory}>View in directory</Link>
+          Mobile spots have no fixed location. {directoryAction}
         </p>
       ) : (
         <div className={styles.legend}>
