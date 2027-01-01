@@ -113,6 +113,21 @@ test("a legacy visit stays anonymous when the visitor opens the inline map", asy
   expect((await response).request().postDataJSON()).toEqual({ ...legacy, event: "engaged", source: "unknown" });
 });
 
+test("opening Add a spot counts as engagement only after another landing", async ({ page }) => {
+  const direct = page.waitForResponse("**/api/visits");
+  await page.goto("/spots/add?c=direct-add");
+  const entry = (await direct).request().postDataJSON();
+  expect(storedRow(entry.id)).toMatchObject({ landing: "addSpot", spotStart: expect.anything(), engaged: null });
+
+  const directory = page.waitForResponse("**/api/visits");
+  await page.goto("/spots?c=from-directory");
+  const visit = (await directory).request().postDataJSON();
+  const started = page.waitForResponse("**/api/visits");
+  await page.getByRole("link", { name: "Add a spot", exact: true }).click();
+  expect((await started).request().postDataJSON()).toMatchObject({ event: "spotStart", id: visit.id });
+  expect(storedRow(visit.id)).toMatchObject({ landing: "spots", engaged: expect.anything(), ratingStart: null });
+});
+
 test("the API rejects untrusted events and keeps the first attribution when an action arrives first", async ({ request }) => {
   const entry = { id: crypto.randomUUID(), landing: "nyc", campaign: "quick", source: "reddit", event: "share" };
   const post = (data: object, site = "same-origin") => request.post("/api/visits", {

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { trackVisit, whenPageVisible, type GuideVisit } from "@/lib/guideVisit";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { ContributionSignIn } from "@/components/ContributionSignIn";
@@ -21,6 +22,14 @@ const AddSpotContent = () => {
   const [mapsFailed, setMapsFailed] = useState(false);
   const handleMapsError = useCallback(() => setMapsFailed(true), []);
   const { data: session, status } = useSession();
+  const formVisit = useRef<GuideVisit | undefined>(undefined);
+  useEffect(() => {
+    if (!router.isReady) return;
+    return whenPageVisible(() => {
+      formVisit.current = trackVisit("spotStart");
+    });
+  }, [router.isReady, router.query.c, router.query.utm_campaign]);
+
   if (status === "loading") {
     return <Loading />;
   }
@@ -44,6 +53,7 @@ const AddSpotContent = () => {
       ) : (
         <GoogleMapsApiProvider onError={handleMapsError}>
           <AddSpotForm
+            getVisit={() => trackVisit("visit", formVisit.current)}
             onSuccess={(spotId) => void router.push(`/spots/${spotId}`)}
           />
         </GoogleMapsApiProvider>

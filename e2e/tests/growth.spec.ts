@@ -160,8 +160,9 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   await expect(group.locator("details")).toHaveCount(0);
   await expect(group.locator("dt")).toHaveText([
     "Visits", "Engaged", "Maps", "Shares", "Started", "Signed-in form", "Photo uploaded", "Saved",
+    "Add spot opened", "New spot saved",
   ]);
-  await expect(group.locator("dd")).toHaveText(["1", "1", "1", "0", "1", "1", "1", "1"]);
+  await expect(group.locator("dd")).toHaveText(["1", "1", "1", "0", "1", "1", "1", "1", "0", "0"]);
   await expect(group).not.toContainText("%");
   await expect(group).toContainText("1 of 5 engaged visits");
 
@@ -320,7 +321,7 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
   await expect(nyc.getByText("NYC · Direct", { exact: true })).toBeVisible();
   const placement = page.getByRole("article").filter({ hasText: campaign });
   await expect(placement).toHaveCount(1);
-  await expect(placement.locator(":scope > dl dd")).toHaveText(["29", "4", "1", "1", "0", "0", "0", "0"]);
+  await expect(placement.locator(":scope > dl dd")).toHaveText(["29", "4", "1", "1", "0", "0", "0", "0", "0", "0"]);
   await expect(placement).toContainText("4 of 5 engaged visits");
   await expect(placement).not.toContainText("%");
   const sources = placement.locator("details");
@@ -329,8 +330,8 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
   await expect(sources.getByText("NYC · AI", { exact: true })).toBeVisible();
   await expect(sources.getByText("Spot · DuckDuckGo", { exact: true })).toBeVisible();
   await expect(sources.locator("dd")).toHaveText([
-    "27", "2", "0", "0", "0", "0", "0", "0",
-    "2", "2", "1", "1", "0", "0", "0", "0",
+    "27", "2", "0", "0", "0", "0", "0", "0", "0", "0",
+    "2", "2", "1", "1", "0", "0", "0", "0", "0", "0",
   ]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const other = page.locator("section").filter({ hasText: "Shared links and untagged visits" });
@@ -341,7 +342,7 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
 
   await visit(campaign, "maps", "ai", "nyc");
   await page.reload();
-  await expect(placement.locator(":scope > dl dd")).toHaveText(["30", "5", "2", "1", "0", "0", "0", "0"]);
+  await expect(placement.locator(":scope > dl dd")).toHaveText(["30", "5", "2", "1", "0", "0", "0", "0", "0", "0"]);
   await expect(placement).toContainText("Goal of 5 engaged visits met");
   await expect(placement.getByText(/%/)).toHaveText(["17% engaged · 7% clicked Maps"]);
   await expect(sources).not.toContainText("%");
@@ -349,4 +350,18 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
   await expect(page).toHaveURL("/growth?days=28");
   await expect(placement).not.toContainText("First test");
   await expect(placement).toContainText("17% engaged · 7% clicked Maps");
+
+  await visit(campaign, "spotStart", "direct", "addSpot");
+  await page.reload();
+  const restaurants = page.getByRole("region", { name: /^Restaurants$/i });
+  const { totals } = JSON.parse(await page.locator("#__NEXT_DATA__").innerText()).props.pageProps;
+  expect(totals.spotStart).toBeGreaterThan(0);
+  await expect(restaurants.locator("dt")).toHaveText(["Add spot opened", "New spot saved"]);
+  await expect(restaurants.locator("dd")).toHaveText([String(totals.spotStart), String(totals.spotSaved)]);
+  await expect(placement.locator(":scope > dl dd")).toHaveText(["31", "5", "2", "1", "0", "0", "0", "0", "1", "0"]);
+  await sources.locator("summary").click();
+  const addSpot = sources.locator(":scope > div").filter({ hasText: "Add a spot · Direct" });
+  await expect(addSpot).toBeVisible();
+  await expect(addSpot.locator("dd")).toHaveText(["1", "0", "0", "0", "0", "0", "0", "0", "1", "0"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

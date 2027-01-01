@@ -1,0 +1,2 @@
+ALTER TABLE "GuideVisit" ADD COLUMN "spotStart" DATETIME;
+ALTER TABLE "GuideVisit" ADD COLUMN "spotSaved" DATETIME;

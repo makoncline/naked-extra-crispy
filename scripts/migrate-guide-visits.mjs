@@ -6,8 +6,12 @@ const setup = new URL(
   "../prisma/migrations/20270101040000_guide_visits/migration.sql",
   import.meta.url,
 );
-const upgrade = new URL(
+const measurement = new URL(
   "../prisma/migrations/20270101050000_guide_visit_measurement/migration.sql",
+  import.meta.url,
+);
+const spots = new URL(
+  "../prisma/migrations/20270101060000_guide_visit_spots/migration.sql",
   import.meta.url,
 );
 const originalColumns = [
@@ -21,6 +25,12 @@ const originalColumns = [
   ["photo", "DATETIME", 0, 0, null, 0],
   ["saved", "DATETIME", 0, 0, null, 0],
 ];
+const measurementColumns = [
+  ...originalColumns,
+  ["source", "TEXT", 1, 0, "'unknown'", 0],
+  ["engaged", "DATETIME", 0, 0, null, 0],
+  ["share", "DATETIME", 0, 0, null, 0],
+];
 
 function columnDefinitions(result) {
   return result.rows.map(({ name, type, notnull, pk, dflt_value, hidden }) => [
@@ -30,31 +40,39 @@ function columnDefinitions(result) {
 
 export async function migrateGuideVisits(client) {
   const setupSql = await readFile(setup, "utf8");
-  const upgradeSql = await readFile(upgrade, "utf8");
+  const measurementSql = await readFile(measurement, "utf8");
+  const spotsSql = await readFile(spots, "utf8");
   const tx = await client.transaction("write");
   try {
     await tx.executeMultiple(setupSql);
-    const before = columnDefinitions(await tx.execute("PRAGMA table_xinfo('GuideVisit')"));
+    let before = columnDefinitions(await tx.execute("PRAGMA table_xinfo('GuideVisit')"));
     if (before.length === originalColumns.length) {
       assert.deepEqual(before, originalColumns);
-      await tx.executeMultiple(upgradeSql);
+      await tx.executeMultiple(measurementSql);
+      before = columnDefinitions(await tx.execute("PRAGMA table_xinfo('GuideVisit')"));
+    }
+    if (before.length === measurementColumns.length) {
+      assert.deepEqual(before, measurementColumns);
+      await tx.executeMultiple(spotsSql);
     }
 
     const [columns, indexes, keys] = await tx.batch([
       "PRAGMA table_xinfo('GuideVisit')",
       "PRAGMA index_list('GuideVisit')",
-      "PRAGMA index_info('GuideVisit_createdAt_idx')",
+      "PRAGMA index_xinfo('GuideVisit_createdAt_idx')",
     ]);
     assert.deepEqual(columnDefinitions(columns), [
-      ...originalColumns,
-      ["source", "TEXT", 1, 0, "'unknown'", 0],
-      ["engaged", "DATETIME", 0, 0, null, 0],
-      ["share", "DATETIME", 0, 0, null, 0],
+      ...measurementColumns,
+      ["spotStart", "DATETIME", 0, 0, null, 0],
+      ["spotSaved", "DATETIME", 0, 0, null, 0],
     ]);
     const index = indexes.rows.find((row) => row.name === "GuideVisit_createdAt_idx");
     assert.equal(index?.unique, 0);
     assert.equal(index.partial, 0);
-    assert.deepEqual(keys.rows.map((row) => row.name), ["createdAt"]);
+    assert.deepEqual(
+      keys.rows.filter((row) => row.key).map(({ name, desc, coll }) => [name, desc, coll]),
+      [["createdAt", 0, "BINARY"]],
+    );
     await tx.commit();
   } finally {
     if (!tx.closed) await tx.rollback();

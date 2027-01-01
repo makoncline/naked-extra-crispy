@@ -71,6 +71,10 @@ many people received a link. Check visits tagged `share-guide` or `share-spot`
 separately. The first-time reviewer count uses the earliest remaining rating
 per non-admin account across the site.
 
+Restaurant tracking began on Jan 1, 2027. We did not backfill earlier visits.
+Each session counts once for opening Add a spot and once for saving a new
+spot. A redirect to an existing spot does not count as a save.
+
 ### Instagram
 
 We paused the schedule after 14 runs failed at login and reached no one.

@@ -129,6 +129,8 @@ model GuideVisit {
   source      String   @default("unknown")
   engaged     DateTime?
   share       DateTime?
+  spotStart   DateTime?
+  spotSaved   DateTime?
 
   @@index([createdAt])
 }

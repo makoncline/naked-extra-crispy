@@ -2,6 +2,7 @@ import { trpc } from "../utils/trpc";
 import React from "react";
 import { PlacesAutocomplete } from "./PlacesAutocomplete";
 import { getPlaceGeoDataById } from "../lib/getPlaceDataById";
+import type { GuideVisit } from "../lib/guideVisit";
 import { useGoogleMapsApi } from "./GoogleMapsApiProvider";
 import { Spinner } from "./Spiner";
 import { z } from "zod";
@@ -19,8 +20,10 @@ export const addSpotInputSchema = z.object({
 type AddSpotInput = z.infer<typeof addSpotInputSchema>;
 
 export const AddSpotForm = ({
+  getVisit,
   onSuccess,
 }: {
+  getVisit: () => GuideVisit | undefined;
   onSuccess: (spotId: string) => void;
 }) => {
   const { isGoogleMapsApiReady } = useGoogleMapsApi();
@@ -69,7 +72,7 @@ export const AddSpotForm = ({
     saving.current = true;
     setError(null);
     try {
-      const { id: spotId } = await createSpot.mutateAsync(place);
+      const { id: spotId } = await createSpot.mutateAsync({ ...place, visit: getVisit() });
       onSuccess(spotId);
     } catch (error) {
       saving.current = false;

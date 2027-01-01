@@ -7,7 +7,7 @@ const campaignPattern = /^[a-z0-9_-]{1,40}$/i;
 const campaign = z.string().regex(campaignPattern).toLowerCase();
 export const visit = z.object({
   id: z.uuid(),
-  landing: z.enum([...guides, "home", "spot", "spots", "wing", "ratings", "map", "other"]),
+  landing: z.enum([...guides, "home", "spot", "spots", "addSpot", "wing", "ratings", "map", "other"]),
   campaign,
   source: z.enum([
     "google", "bing", "duckduckgo", "instagram", "reddit",
@@ -15,13 +15,18 @@ export const visit = z.object({
   ]).default("unknown"),
 });
 export const visitEvent = visit.extend({
-  event: z.enum(["visit", "engaged", "share", "maps", "ratingStart", "formView", "photo"]),
+  event: z.enum(["visit", "engaged", "share", "maps", "spotStart", "ratingStart", "formView", "photo"]),
 }).strict();
 
 const key = "guide-visit";
 
 export type GuideVisit = z.infer<typeof visit>;
 export type VisitEvent = z.infer<typeof visitEvent>["event"];
+
+export function countsAsEngagement(event: VisitEvent | "spotSaved" | "saved", landing: GuideVisit["landing"]) {
+  return event !== "visit" && !(event === "spotStart" && landing === "addSpot");
+}
+
 const storedVisit = visit.extend({
   expires: z.number(),
   sent: z.array(visitEvent.shape.event),
@@ -31,9 +36,10 @@ const storedVisit = visit.extend({
 function landingPage(path: string) {
   if (path === "/") return "home";
   if (path === "/spots") return "spots";
+  if (path === "/spots/add") return "addSpot";
   if (path === "/ratings") return "ratings";
   if (path === "/map") return "map";
-  if (path !== "/spots/add" && /^\/spots\/[^/]+$/.test(path)) return "spot";
+  if (/^\/spots\/[^/]+$/.test(path)) return "spot";
   if (/^\/wings\/[^/]+$/.test(path)) return "wing";
   return guidePaths[path];
 }
@@ -135,7 +141,7 @@ export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisi
     const page = landingPage(pathname);
     const rating = /^\/spots\/[^/]+\/addWing$/.test(pathname);
     if (!page && !rating) return;
-    if (rating && event === "visit" && !formVisit) return;
+    if ((rating || page === "addSpot") && event === "visit" && !formVisit) return;
     if (document.visibilityState !== "visible") {
       whenPageVisible(() => trackVisit(event, formVisit));
       return;
@@ -155,7 +161,7 @@ export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisi
     }
     const send = !sent.has(event);
     sent.add("visit").add(event);
-    if (event !== "visit") sent.add("engaged");
+    if (countsAsEngagement(event, data.landing)) sent.add("engaged");
     sessionStorage.setItem(key, JSON.stringify({
       ...data, page: page ?? current?.page, sent: [...sent], expires,
     }));
