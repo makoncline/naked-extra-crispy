@@ -1,7 +1,6 @@
 import type { InferGetStaticPropsType } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useState } from "react";
 import { CarouselJsonLd } from "next-seo";
 import { Map } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -61,17 +60,24 @@ export function CityGuide({ guide, spots }: GuideProps) {
 function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: string }) {
   const { city, area } = cityGuides[guide];
   const router = useRouter();
-  const [{ cityOnly, multipleRatings }, setFilters] = useState({
-    cityOnly: guide === "denver" && router.query.cityOnly === "1",
-    multipleRatings: router.query.multipleRatings === "1",
-  });
+  const cityOnly = guide === "denver" && router.query.cityOnly === "1";
+  const multipleRatings = router.query.multipleRatings === "1";
 
-  function changeFilters(cityOnly: boolean, multipleRatings: boolean) {
-    setFilters({ cityOnly, multipleRatings });
+  async function changeFilters(cityOnly: boolean, multipleRatings: boolean) {
     trackVisit("engaged");
-    // Keep the selection in Next's history entry for Back without changing the public URL.
-    const query = { ...router.query, cityOnly: Number(cityOnly), multipleRatings: Number(multipleRatings) };
-    void router.replace({ query }, router.asPath, { shallow: true, scroll: false });
+    // The browser has the campaign URL even before Next finishes hydrating the query.
+    const { pathname, search, hash } = window.location;
+    const query = new URLSearchParams(search);
+    query.set("cityOnly", cityOnly ? "1" : "0");
+    query.set("multipleRatings", multipleRatings ? "1" : "0");
+    const publicUrl = pathname + search;
+    const options = { shallow: true, scroll: false };
+    // Next treats a fragment change as a hash-only navigation and skips query updates.
+    if (hash) {
+      const cleared = await router.replace(publicUrl, undefined, options);
+      if (!cleared) return;
+    }
+    await router.replace({ pathname, search: query.toString() }, publicUrl, options);
   }
 
   const results = spots.filter((spot) =>
@@ -122,7 +128,7 @@ function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: s
             <Map aria-hidden="true" /> Show map
           </Link>
           <ShareLink kind="guide" title={guideTitle} />
-          {mobileCount > 0 && <p className="basis-full text-sm">Map shows fixed locations.</p>}
+          {mobileCount > 0 && <p className="mt-2 basis-full text-sm">Map shows fixed locations.</p>}
         </div>
       </div>
       {results.length ? <SpotGrid spots={results} guide /> : (

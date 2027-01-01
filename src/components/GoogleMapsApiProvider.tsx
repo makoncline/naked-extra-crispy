@@ -13,6 +13,36 @@ declare global {
   }
 }
 
+// next/script keeps the script across page changes, so its callbacks must outlive the provider.
+type MapsStatus = "loading" | "ready" | "error";
+let mapsStatus: MapsStatus = "loading";
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function setMapsStatus(status: MapsStatus) {
+  if (mapsStatus === "error" || mapsStatus === status) return;
+  mapsStatus = status;
+  for (const listener of listeners) listener();
+}
+
+function checkMapsReady() {
+  if (window.google?.maps?.Map) setMapsStatus("ready");
+}
+
+function handleMapsError() {
+  setMapsStatus("error");
+}
+
+if (typeof window !== "undefined") {
+  window.initMap = checkMapsReady;
+  window.gm_authFailure = handleMapsError;
+  checkMapsReady();
+}
+
 export const GoogleMapsApiProvider = ({
   children,
   onError,
@@ -20,33 +50,27 @@ export const GoogleMapsApiProvider = ({
   children: React.ReactNode;
   onError?: () => void;
 }) => {
-  const [isReady, setIsReady] = React.useState(false);
+  const status = React.useSyncExternalStore(subscribe, () => mapsStatus, () => "loading");
 
   React.useEffect(() => {
-    window.initMap = () => setIsReady(true);
-    window.gm_authFailure = onError;
-    if (window.google?.maps?.Map) window.initMap();
-    return () => {
-      delete window.initMap;
-      delete window.gm_authFailure;
-    };
-  }, [onError]);
-
-  React.useEffect(() => {
-    if (isReady || !onError) return;
+    if (!onError || status === "ready") return;
+    if (status === "error") {
+      onError();
+      return;
+    }
     const timer = window.setTimeout(onError, 12000);
     return () => window.clearTimeout(timer);
-  }, [isReady, onError]);
+  }, [status, onError]);
 
   return (
     <>
       <Script
         src={`https://maps.googleapis.com/maps/api/js?key=${env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}&callback=initMap&libraries=places`}
         strategy="afterInteractive"
-        onReady={() => { if (window.google?.maps?.Map) setIsReady(true); }}
-        onError={onError}
+        onReady={checkMapsReady}
+        onError={handleMapsError}
       />
-      <GoogleMapsApiContext.Provider value={{ isGoogleMapsApiReady: isReady }}>
+      <GoogleMapsApiContext.Provider value={{ isGoogleMapsApiReady: status === "ready" }}>
         {children}
       </GoogleMapsApiContext.Provider>
     </>

@@ -82,6 +82,23 @@ test("the guide map lists fixed spots and offers a schedule for a mobile search"
   await expect(card.getByRole("link", { name: "Directions" })).toHaveCount(0);
 });
 
+test("the copy confirmation fits above the map notice on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(guide);
+  await page.evaluate(() => {
+    Object.defineProperties(navigator, {
+      share: { value: undefined },
+      clipboard: { value: { writeText: async () => {} } },
+    });
+  });
+  await page.getByRole("button", { name: "Share guide" }).click();
+  const copied = page.getByText("Link copied");
+  await expect(copied).toBeVisible();
+  const message = (await copied.boundingBox())!;
+  const notice = (await page.getByText("Map shows fixed locations.").boundingBox())!;
+  expect(message.y + message.height).toBeLessThan(notice.y);
+});
+
 test("manual filters count as engagement and survive a map trip with location enabled", async ({ page, context }) => {
   await context.setGeolocation({ latitude: 37.77, longitude: -122.42 });
   await context.grantPermissions(["geolocation"]);
@@ -132,6 +149,33 @@ test("manual filters count as engagement and survive a map trip with location en
   await multiple.click();
   await expect(page.locator("article h3")).toHaveText(denver);
   expect(events).toEqual(["visit", "engaged"]);
+});
+
+test("Back from a spot restores the filter and the footer opens the full guide", async ({ page, baseURL }) => {
+  const tagged = guide + "?c=denver-spot";
+  await page.goto(tagged + "#results");
+  const city = page.getByRole("button", { name: "Denver only" });
+  const headings = page.locator("article h3");
+  await city.click();
+  await expect(headings).toHaveText(denver);
+  await expect(page).toHaveURL(tagged);
+  await page.getByRole("link", { name: "Mile High Pub", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mile High Pub");
+
+  await page.goBack();
+  await expect(page).toHaveURL(tagged);
+  await expect(city).toHaveAttribute("aria-pressed", "true");
+  await expect(headings).toHaveText(denver);
+  await page.getByRole("contentinfo").getByRole("link", { name: "Denver wing guide" }).click();
+  await expect(page).toHaveURL(guide);
+  await expect(city).toHaveAttribute("aria-pressed", "false");
+  await expect(headings).toHaveText(ranked);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + guide);
+
+  await page.goBack();
+  await expect(page).toHaveURL(tagged);
+  await expect(city).toHaveAttribute("aria-pressed", "true");
+  await expect(headings).toHaveText(denver);
 });
 
 test("the directory offers both Denver and the rated Denver area", async ({ page }) => {

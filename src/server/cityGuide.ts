@@ -10,8 +10,7 @@ function reviewExcerpt(review: string) {
   const characters = Array.from(text);
   if (characters.length <= 140) return text;
   const end = characters.lastIndexOf(" ", 139);
-  if (end < 0) return "";
-  const excerpt = characters.slice(0, end).join("");
+  const excerpt = characters.slice(0, end < 0 ? 139 : end).join("");
   return excerpt.endsWith("…") || excerpt.endsWith("...") ? excerpt : excerpt + "…";
 }
 
@@ -31,11 +30,14 @@ export async function getCityGuideProps(guide: CityGuideId) {
   const spots = ranked.map((spot) => {
     const wings = bySpot.get(spot.id) ?? [];
     const wing = wings.find(({ review }) => review.trim());
-    const text = wing && reviewExcerpt(wing.review);
-    const note: GuideNote | null = wing && text ? {
-      id: wing.id, year: wing.createdAt.getUTCFullYear(), text, earlier: wing !== wings[0],
+    const lastRatingYear = wings[0]?.createdAt.getUTCFullYear() ?? spot.lastRatingYear;
+    const note: GuideNote | null = wing ? {
+      id: wing.id,
+      year: wing.createdAt.getUTCFullYear(),
+      text: reviewExcerpt(wing.review),
+      earlier: wing !== wings[0],
     } : null;
-    return { ...spot, note };
+    return { ...spot, lastRatingYear, note };
   });
 
   return { props: { guide, spots }, revalidate: siteConfig.revalidate };

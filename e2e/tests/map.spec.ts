@@ -1,18 +1,78 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const mapsScript = "https://maps.googleapis.com/maps/api/js**";
+const mapsMock = {
+  body: readFileSync(path.join(__dirname, "../setup/maps.js"), "utf8"),
+  contentType: "application/javascript",
+};
 const route = "/map?filters=" + encodeURIComponent(JSON.stringify({ name: "Lake" }));
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 async function openMap(page: Page) {
-  await page.route(mapsScript, (request) => request.fulfill({
-    path: path.join(__dirname, "../setup/maps.js"),
-    contentType: "application/javascript",
-  }));
+  await page.route(mapsScript, (request) => request.fulfill(mapsMock));
   await page.goto(route);
 }
+
+test("Back before Maps loads keeps the callback and reuses the script on return", async ({ page }) => {
+  const release = Promise.withResolvers<void>();
+  let requests = 0;
+  await page.route(mapsScript, async (request) => {
+    requests++;
+    await release.promise;
+    await request.fulfill(mapsMock);
+  });
+
+  await page.goto("/cities/co/denver?cityOnly=1");
+  await expect(page.getByRole("button", { name: "Denver only" })).toHaveAttribute("aria-pressed", "true");
+  const showMap = page.getByRole("link", { name: "Show map" });
+  await showMap.tap();
+  await expect.poll(() => requests).toBe(1);
+  await page.getByRole("button", { name: "List", exact: true }).tap();
+  await page.goBack();
+  await expect(showMap).toBeVisible();
+  release.resolve();
+  await page.waitForFunction(() => !!window.google?.maps?.Map);
+  expect(await page.pageErrors()).toEqual([]);
+
+  await showMap.tap();
+  await expect(page.getByRole("button", { name: /Explore \d+ spots including Cherry Creek Grill/ })).toBeVisible();
+  expect(requests).toBe(1);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+for (const failure of ["script", "authentication"]) {
+  test(`a Maps ${failure} failure keeps the fallback when the map reopens`, async ({ page }) => {
+    await page.route(mapsScript, (request) => failure === "script"
+      ? request.abort()
+      : request.fulfill({ ...mapsMock, body: "window.gm_authFailure();\n" + mapsMock.body }));
+    await page.goto("/spots");
+    const showMap = page.getByRole("button", { name: "Show map" });
+    const fallback = page.getByText(/Street map unavailable/);
+    await showMap.tap();
+    await expect(fallback).toBeVisible();
+    await page.getByRole("button", { name: "Hide map" }).tap();
+    await showMap.tap();
+    await expect(fallback).toBeVisible();
+  });
+}
+
+test("a late Maps authorization error leaves the restaurant list usable", async ({ page }) => {
+  await openMap(page);
+  await expect(page.getByRole("button", { name: /Explore 2 spots/ })).toBeVisible();
+  await page.evaluate(() => {
+    // The real API drops its map container before it calls gm_authFailure.
+    Object.defineProperty(google.maps.Map.prototype, "getDiv", { value: () => undefined });
+    window.gm_authFailure?.();
+  });
+  await expect(page.getByText(/Street map unavailable/)).toBeVisible();
+  const list = page.getByRole("group", { name: "Spots in view" });
+  await list.getByRole("button", { name: /Lake Wings/ }).click();
+  await expect(page.getByRole("article").getByRole("heading")).toHaveText("Lake Wings");
+  expect(await page.pageErrors()).toEqual([]);
+});
 
 test("zooming into a group keeps the card, list, filters and directions in sync", async ({ page }) => {
   await openMap(page);
