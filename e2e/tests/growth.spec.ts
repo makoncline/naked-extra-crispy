@@ -1,4 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
+import { PrismaClient } from "@prisma/client";
 import { createTestSession } from "../setup/setup";
 import { siteConfig } from "../../src/siteConfig";
 
@@ -145,7 +147,7 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   const group = page.getByRole("article").filter({ hasText: campaign });
   await expect(group).toHaveCount(1);
   await expect(group.getByRole("heading")).toHaveText(campaign);
-  await expect(group.getByText("denver · direct")).toBeVisible();
+  await expect(group.getByText("Denver · Direct", { exact: true })).toBeVisible();
   await expect(group.locator("details")).toHaveCount(0);
   await expect(group.locator("dt")).toHaveText([
     "Visits", "Engaged", "Maps", "Shares", "Started", "Signed-in form", "Photo uploaded", "Saved",
@@ -168,6 +170,85 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   }
 });
 
+test("only admins see all-time account counts, with no private records in HTML or page data", async ({
+  page, context, baseURL, request,
+}) => {
+  const adminToken = await createTestSession(siteConfig.adminUserIds[0]!);
+  await context.addCookies([{
+    name: "next-auth.session-token", value: adminToken, url: baseURL,
+  }]);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/growth");
+  const { buildId, props } = JSON.parse(await page.locator("#__NEXT_DATA__").innerText());
+  const baseline = props.pageProps.allTimeAccounts;
+  const summary = page.getByRole("region", { name: /Google-linked accounts · All time/i });
+  await expect(summary.getByText(/without a Google link/)).toHaveCount(baseline.unlinked ? 1 : 0);
+
+  const db = new PrismaClient({ adapter: new PrismaLibSql({ url: "file:./test.db" }) });
+  const marker = crypto.randomUUID();
+  const owner = `owner-${marker}`;
+  const reviewer = `reviewer-${marker}`;
+  const spot = `spot-${marker}`;
+  try {
+    await db.spot.create({
+      data: {
+        id: spot, name: `Place ${marker}`, city: "Denver", state: "CO",
+        user: { create: {
+          id: owner, name: `Owner ${marker}`, email: `${marker}@example.com`,
+          accounts: { create: {
+            id: `account-${marker}`, type: "oauth", provider: "google", providerAccountId: `google-${marker}`,
+          } },
+        } },
+        wings: { create: {
+          id: `wing-${marker}`, review: `Review ${marker}`, rating: 7,
+          user: { create: { id: reviewer } },
+        } },
+      },
+    });
+    const dataPath = `/_next/data/${buildId}/growth.json?days=28`;
+    for (const path of ["/growth", dataPath]) {
+      expect((await request.get(path)).status()).toBe(404);
+    }
+    const cookie = `next-auth.session-token=${await createTestSession(reviewer)}`;
+    for (const path of ["/growth", dataPath]) {
+      expect((await request.get(path, { headers: { cookie } })).status()).toBe(404);
+    }
+    const expected = {
+      googleLinked: baseline.googleLinked + 1, rated: baseline.rated,
+      spotOnly: baseline.spotOnly + 1, neither: baseline.neither,
+      unlinked: baseline.unlinked + 1, unlinkedRated: baseline.unlinkedRated + 1,
+    };
+    const html = await page.reload();
+    expect(await html!.text()).not.toContain(marker);
+    const data = await page.request.get(dataPath);
+    expect(await data.text()).not.toContain(marker);
+    expect((await data.json()).pageProps.allTimeAccounts).toEqual(expected);
+    for (const days of [7, 28]) {
+      if (days === 28) await page.getByRole("link", { name: "Last 28 days" }).click();
+      await expect(page.getByRole("link", { name: `Last ${days} days` })).toHaveAttribute("aria-current", "page");
+      await expect(summary.locator("dt")).toHaveText(["Total", "With ratings", "Spot only", "No spot or rating"]);
+      await expect(summary.locator("dd")).toHaveText([
+        expected.googleLinked, expected.rated, expected.spotOnly, expected.neither,
+      ].map(String));
+      await expect(summary).toContainText(
+        `Accounts without a Google link · ${expected.unlinked} total · ${expected.unlinkedRated} with ratings`
+      );
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    }
+    await page.getByText("How to read the counts").click();
+    await expect(page.getByText(/Deleted ratings do not count/)).toBeVisible();
+  } finally {
+    await db.$transaction([
+      db.wing.deleteMany({ where: { spotId: spot } }),
+      db.spot.deleteMany({ where: { id: spot } }),
+      db.account.deleteMany({ where: { userId: owner } }),
+      db.session.deleteMany({ where: { OR: [{ userId: reviewer }, { sessionToken: adminToken }] } }),
+      db.user.deleteMany({ where: { id: { in: [owner, reviewer] } } }),
+    ]);
+    await db.$disconnect();
+  }
+});
+
 test("admins see rates at 30 visits per tag across landing pages and sources", async ({
   page, context, baseURL, request,
 }) => {
@@ -179,9 +260,11 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
     });
     expect(response.status()).toBe(204);
   }
-  for (let i = 0; i < 27; i++) await visit(campaign, i < 2 ? "engaged" : "visit");
-  await visit(campaign, "maps", "instagram", "spot");
-  await visit(campaign, "share", "instagram", "spot");
+  const nycTag = "nyc-" + crypto.randomUUID();
+  await visit(nycTag, "visit", "direct", "nyc");
+  for (let i = 0; i < 27; i++) await visit(campaign, i < 2 ? "engaged" : "visit", "ai", "nyc");
+  await visit(campaign, "maps", "duckduckgo", "spot");
+  await visit(campaign, "share", "duckduckgo", "spot");
   const otherTags = ["untagged", "share-guide", "share-spot"];
   for (const tag of otherTags) await visit(tag, "visit");
 
@@ -190,16 +273,18 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
   }]);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/growth");
+  const nyc = page.getByRole("article").filter({ hasText: nycTag });
+  await expect(nyc.getByText("NYC · Direct", { exact: true })).toBeVisible();
   const placement = page.getByRole("article").filter({ hasText: campaign });
   await expect(placement).toHaveCount(1);
   await expect(placement.locator(":scope > dl dd")).toHaveText(["29", "4", "1", "1", "0", "0", "0", "0"]);
   await expect(placement).toContainText("4 of 5 engaged visits");
   await expect(placement).not.toContainText("%");
   const sources = placement.locator("details");
-  await expect(sources.getByText("denver · direct")).toBeHidden();
+  await expect(sources.getByText("NYC · AI", { exact: true })).toBeHidden();
   await sources.locator("summary").click();
-  await expect(sources.getByText("denver · direct")).toBeVisible();
-  await expect(sources.getByText("spot · instagram")).toBeVisible();
+  await expect(sources.getByText("NYC · AI", { exact: true })).toBeVisible();
+  await expect(sources.getByText("Spot · DuckDuckGo", { exact: true })).toBeVisible();
   await expect(sources.locator("dd")).toHaveText([
     "27", "2", "0", "0", "0", "0", "0", "0",
     "2", "2", "1", "1", "0", "0", "0", "0",
@@ -211,7 +296,7 @@ test("admins see rates at 30 visits per tag across landing pages and sources", a
   }
   await expect(other).not.toContainText("First test");
 
-  await visit(campaign, "maps");
+  await visit(campaign, "maps", "ai", "nyc");
   await page.reload();
   await expect(placement.locator(":scope > dl dd")).toHaveText(["30", "5", "2", "1", "0", "0", "0", "0"]);
   await expect(placement).toContainText("Goal of 5 engaged visits met");

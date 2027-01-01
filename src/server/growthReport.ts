@@ -7,6 +7,14 @@ const emptyCounts = {
 };
 export type Counts = typeof emptyCounts;
 type Group = { landing: string; source: string; campaign: string } & Record<keyof Counts, bigint>;
+type AccountCounts = {
+  googleLinked: bigint;
+  rated: bigint;
+  spotOnly: bigint;
+  neither: bigint;
+  unlinked: bigint;
+  unlinkedRated: bigint;
+};
 export type Campaign = {
   campaign: string;
   counts: Counts;
@@ -20,7 +28,7 @@ const createdSeconds = Prisma.sql`CASE typeof(createdAt)
 export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Date.now()) {
   const end = Math.floor(now / 1000);
   const start = end - days * 86_400;
-  const [rows, reviewers] = await Promise.all([
+  const [rows, reviewers, accounts] = await Promise.all([
     prisma.$queryRaw<Group[]>`
       SELECT landing, source, campaign,
              count(*) AS visits, count(engaged) AS engaged, count(maps) AS maps, count(share) AS shares,
@@ -36,6 +44,21 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
         GROUP BY userId
         HAVING min(${createdSeconds}) BETWEEN ${start} AND ${end}
       )`,
+    prisma.$queryRaw<AccountCounts[]>`
+      WITH users AS MATERIALIZED (
+        SELECT EXISTS (SELECT 1 FROM Account WHERE userId = u.id AND provider = 'google') AS linked,
+               EXISTS (SELECT 1 FROM Wing WHERE userId = u.id) AS rated,
+               EXISTS (SELECT 1 FROM Spot WHERE userId = u.id) AS hasSpot
+        FROM User u
+        WHERE u.id NOT IN (${Prisma.join(siteConfig.adminUserIds)})
+      )
+      SELECT count(*) FILTER (WHERE linked) AS googleLinked,
+             count(*) FILTER (WHERE linked AND rated) AS rated,
+             count(*) FILTER (WHERE linked AND NOT rated AND hasSpot) AS spotOnly,
+             count(*) FILTER (WHERE linked AND NOT rated AND NOT hasSpot) AS neither,
+             count(*) FILTER (WHERE NOT linked) AS unlinked,
+             count(*) FILTER (WHERE NOT linked AND rated) AS unlinkedRated
+      FROM users`,
   ]);
 
   const totals = { ...emptyCounts };
@@ -69,5 +92,14 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
     b.counts.engaged - a.counts.engaged || b.counts.maps - a.counts.maps ||
     b.counts.visits - a.counts.visits || a.campaign.localeCompare(b.campaign)
   );
-  return { days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total) };
+  const account = accounts[0]!;
+  const allTimeAccounts = {
+    googleLinked: Number(account.googleLinked),
+    rated: Number(account.rated),
+    spotOnly: Number(account.spotOnly),
+    neither: Number(account.neither),
+    unlinked: Number(account.unlinked),
+    unlinkedRated: Number(account.unlinkedRated),
+  };
+  return { days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total), allTimeAccounts };
 }
