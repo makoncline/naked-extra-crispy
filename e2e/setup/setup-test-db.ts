@@ -28,10 +28,8 @@ async function verifyDatabaseSetup() {
 async function setupTestDatabase() {
   console.log("🔄 Setting up test database...");
 
-  // Clean up existing DB
-  if (fs.existsSync(testDbPath)) {
-    console.log("🗑 Removing existing database");
-    fs.unlinkSync(testDbPath);
+  for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+    fs.rmSync(testDbPath + suffix, { force: true });
   }
 
   // Push schema
@@ -53,6 +51,11 @@ async function setupTestDatabase() {
       },
     }
   );
+
+  const [mode] = await prisma.$queryRaw<{ journal_mode: string }[]>`PRAGMA journal_mode = WAL`;
+  if (mode?.journal_mode !== "wal") {
+    throw new Error("Could not enable WAL for test.db");
+  }
 
   // Verify schema
   if (!(await verifyDatabaseSetup()))

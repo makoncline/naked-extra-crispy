@@ -1,15 +1,66 @@
 import { recordVisit } from "../../recordVisit";
+import { cityGuideFor, cityGuides } from "../../../lib/cityGuides";
 import { visit } from "../../../lib/guideVisit";
 import { siteConfig } from "../../../siteConfig";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import type { Context } from "../context";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { sendEmail } from "../../sendEmail";
 import { Prisma } from "@prisma/client";
 import getDistance from "geolib/es/getDistance";
 import { setTimeout as delay } from "node:timers/promises";
-import { isClosedSpot, relocatedVenue } from "../../venueDetails";
+import { isClosedSpot, normalizeSpot, relocatedVenue } from "../../venueDetails";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
+
+const ratingSpotSelect = {
+  id: true,
+  city: true,
+  state: true,
+  place: { select: { lat: true, lng: true } },
+} as const;
+
+async function revalidatePublicPages(
+  revalidate: Context["revalidate"],
+  spot?: Prisma.SpotGetPayload<{ select: typeof ratingSpotSelect }>,
+  deletedWingId?: string
+) {
+  if (!revalidate) return;
+
+  const pending: Record<string, string> = { home: "/", spots: "/spots", map: "/map" };
+  if (spot) {
+    pending.ratings = "/ratings";
+    pending.spot = `/spots/${encodeURIComponent(spot.id)}`;
+    try {
+      // The guide must also lose the spot when its last rating is deleted.
+      const guide = cityGuideFor({ ...normalizeSpot(spot), numWings: 1 });
+      if (guide) pending.guide = cityGuides[guide].path;
+    } catch {
+      console.error("Could not identify the city guide for revalidation");
+    }
+  }
+  if (deletedWingId) pending.wing = `/wings/${encodeURIComponent(deletedWingId)}`;
+
+  const refreshes = Object.entries(pending).map(async ([page, path]) => {
+    try {
+      await revalidate(path);
+    } catch {
+      console.error("Public page revalidation failed", page);
+    } finally {
+      delete pending[page];
+    }
+  });
+
+  // Next.js can send a remote HEAD request without a timeout.
+  const timer = new AbortController();
+  try {
+    await Promise.race([Promise.all(refreshes), delay(3000, undefined, { signal: timer.signal })]);
+  } finally {
+    timer.abort();
+  }
+  const timedOut = Object.keys(pending);
+  if (timedOut.length) console.error("Public page revalidation timed out", timedOut);
+}
 
 export const authRouter = router({
   getSession: publicProcedure.query(({ ctx }) => {
@@ -75,6 +126,7 @@ export const authRouter = router({
 
       if (spot) {
         void sendEmail({ spot, user: spot.user, address: place.address });
+        await revalidatePublicPages(ctx.revalidate);
         return { id: spot.id };
       }
 
@@ -150,12 +202,7 @@ export const authRouter = router({
             },
           },
           spot: {
-            select: {
-              id: true,
-              name: true,
-              city: true,
-              state: true,
-            },
+            select: { ...ratingSpotSelect, name: true },
           },
           images: {
             select: {
@@ -170,7 +217,9 @@ export const authRouter = router({
         await recordVisit(ctx.prisma, guideVisit, "saved")
           .catch(() => console.error("Could not count saved rating"));
       }
-      return wing;
+      await revalidatePublicPages(ctx.revalidate, wing.spot);
+      const { place: _place, ...spot } = wing.spot;
+      return { ...wing, spot };
     }),
   deleteWing: protectedProcedure
     .input(
@@ -186,7 +235,7 @@ export const authRouter = router({
         select: {
           id: true,
           userId: true,
-          spotId: true,
+          spot: { select: ratingSpotSelect },
         },
       });
 
@@ -215,9 +264,10 @@ export const authRouter = router({
         },
       });
 
+      await revalidatePublicPages(ctx.revalidate, wing.spot, wing.id);
       return {
         id: wing.id,
-        spotId: wing.spotId,
+        spotId: wing.spot.id,
       };
     }),
 });

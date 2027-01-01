@@ -111,9 +111,18 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   await expect(page.locator('input[name="mainImageId"]')).toHaveValue("mock-main-image-id");
   expect((await photo).request().postDataJSON()).toMatchObject({ id: visit.id, event: "photo" });
   await page.clock.setFixedTime(new Date(Date.now() + 62 * 60_000));
+  const saved = page.waitForResponse("**/api/trpc/auth.createWing**");
   await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page).toHaveURL(/\/spots\/cherry-creek-grill$/);
-  expect((await page.request.get("/growth")).status()).toBe(404);
+  const [{ result }] = await (await saved).json();
+  const wingId = result.data.json.id;
+  try {
+    await expect(page).toHaveURL(/\/spots\/cherry-creek-grill$/);
+    expect((await page.request.get("/growth")).status()).toBe(404);
+  } finally {
+    const deleted = await page.request.post("/api/trpc/auth.deleteWing", { data: { json: { wingId } } });
+    await expect(deleted).toBeOK();
+    expect((await deleted.json()).result.data.json).toEqual({ id: wingId, spotId: "cherry-creek-grill" });
+  }
   const headers = { "sec-fetch-site": "same-origin" };
   const entry = { id: crypto.randomUUID(), campaign: "bot-" + campaign, landing: "denver" };
   const bot = await request.post("/api/visits", {

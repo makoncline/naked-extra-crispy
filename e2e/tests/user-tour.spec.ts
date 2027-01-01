@@ -1,20 +1,13 @@
-import { test, expect } from "@playwright/test";
-import { setupDatabase } from "../setup/setup";
+import { test, expect, type Page } from "@playwright/test";
+import { createTestSession, setupDatabase } from "../setup/setup";
 
-let cleanup: () => Promise<void> = async () => {};
-let spotId = "";
-let sessionToken = "";
-
-test.beforeEach(async () => {
-  const setup = await setupDatabase();
-  cleanup = setup.cleanup;
-  spotId = setup.spot.id;
-  sessionToken = setup.sessionToken;
-});
-
-test.afterEach(async () => {
-  await cleanup();
-});
+async function openDirectory(page: Page) {
+  await Promise.all([
+    page.waitForResponse("**/api/trpc/public.getAllSpots**"),
+    page.goto("/"),
+  ]);
+  await expect(page.locator("#results #test-spot")).toBeAttached();
+}
 
 test("user can view the homepage", async ({ page }) => {
   await page.goto("/");
@@ -53,6 +46,7 @@ test("a signed-in visitor can open the account menu and sign out", async ({
   context,
   baseURL,
 }) => {
+  const sessionToken = await createTestSession("test-user-id");
   await context.addCookies([
     { name: "next-auth.session-token", value: sessionToken, url: baseURL },
   ]);
@@ -65,8 +59,7 @@ test("a signed-in visitor can open the account menu and sign out", async ({
 
 test("phone visitors can find a wing spot and open its ratings", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page.locator(`#${spotId}`)).toBeAttached();
+  await openDirectory(page);
   await page.getByRole("link", { name: "Find wings" }).click();
   await expect(page.locator("#search")).toBeInViewport();
   const firstSpot = page.locator("#results article").first();
@@ -77,8 +70,7 @@ test("phone visitors can find a wing spot and open its ratings", async ({ page }
 });
 
 test("wing roulette opens a spot from the directory", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator(`#${spotId}`)).toBeAttached();
+  await openDirectory(page);
   const destinations = await page.locator("#results h3 a").evaluateAll((links) =>
     links.map((link) => link.getAttribute("href"))
   );
@@ -103,35 +95,25 @@ test("catch-all API routes return JSON", async ({ request }) => {
   expect(spotsResponse.headers()["content-type"]).toContain("application/json");
 });
 
-test("spot detail hydrates with a stable date", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({
-    baseURL,
-    timezoneId: "America/Denver",
-  });
-  const page = await context.newPage();
-  const consoleErrors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
-  });
+test.describe("Denver time", () => {
+  test.use({ timezoneId: "America/Denver" });
 
-  try {
-    const sessionResponse = page.waitForResponse("**/api/auth/session");
-    await page.goto(`/spots/${spotId}`);
-    await sessionResponse;
+  test("spot detail hydrates with a stable date", async ({ page }) => {
+    const { spot, wing } = await setupDatabase();
+    await Promise.all([
+      page.waitForResponse("**/api/auth/session"),
+      page.goto(`/spots/${spot.id}`).then((response) => {
+        expect(response?.status()).toBe(200);
+      }),
+    ]);
 
-    await expect(page.getByText("3/6/2023")).toBeVisible();
-    expect(
-      consoleErrors.filter(
-        (message) =>
-          message.includes("Minified React error #418") ||
-          message.toLowerCase().includes("hydration")
-      )
-    ).toEqual([]);
-  } finally {
-    await context.close();
-  }
+    await expect(page.locator(`#${wing.id}`).getByText("3/6/2023", { exact: true })).toBeVisible();
+    expect(await page.pageErrors()).toEqual([]);
+    const errors = (await page.consoleMessages())
+      .filter((message) => message.type() === "error")
+      .map((message) => message.text());
+    expect(errors.filter((text) => /Minified React error #418|hydrat/i.test(text))).toEqual([]);
+  });
 });
 
 for (const route of ["/spots", "/map"]) {

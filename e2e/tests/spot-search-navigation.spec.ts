@@ -1,11 +1,18 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 import path from "node:path";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const spot = "Cherry Creek Grill";
 const detail = "/spots/cherry-creek-grill";
-const spotData = `**/_next/data/*${detail}.json*`;
+const spotData = new RegExp(`/_next/data/[^/]+${detail}\\.json(?:\\?|$)`);
+
+function isSpotNavigation(response: Response) {
+  const request = response.request();
+  return spotData.test(response.url()) &&
+    request.method() === "GET" &&
+    request.headers().purpose !== "prefetch";
+}
 
 const searchUrl = (name: string, pathname = "/") =>
   pathname + "?" + new URLSearchParams({ c: "smoke", filters: JSON.stringify({ name }) });
@@ -36,17 +43,21 @@ for (const choice of ["title", "photo", "keyboard"]) {
       await dismissed.promise;
       await route.continue();
     });
-    const data = page.waitForResponse(spotData);
-    if (choice === "keyboard") {
-      await input.press("ArrowDown");
-      await input.press("Enter");
-    } else if (choice === "title") {
-      await page.locator(`#results article h3 a[href="${detail}"]`).tap();
-    } else {
-      await page.locator(`#results article .photos a[href="${detail}"]`).first().tap();
+    let data: Promise<Response>;
+    try {
+      if (choice === "keyboard") {
+        await input.press("ArrowDown");
+        await input.press("Enter");
+      } else if (choice === "title") {
+        await page.locator(`#results article h3 a[href="${detail}"]`).tap();
+      } else {
+        await page.locator(`#results article .photos a[href="${detail}"]`).first().tap();
+      }
+      await listbox.waitFor({ state: "detached" });
+      data = page.waitForResponse(isSpotNavigation);
+    } finally {
+      dismissed.resolve();
     }
-    await listbox.waitFor({ state: "detached" });
-    dismissed.resolve();
     expect((await data).ok()).toBe(true);
     await expect(page).toHaveURL(detail);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(spot);
