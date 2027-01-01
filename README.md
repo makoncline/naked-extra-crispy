@@ -1,6 +1,14 @@
 # Naked Extra Crispy
 
-## A site for crispy wing enthusiasts
+[Naked Extra Crispy](https://nakedextracrispy.com/?c=github-readme) is a guide
+to Buffalo wings. Compare scores out of 10, read tasting notes and check the
+date of each review. You can browse without an account.
+
+- [Denver and nearby cities](https://nakedextracrispy.com/cities/co/denver?c=github-denver)
+- [New York City](https://nakedextracrispy.com/cities/ny/new-york-city?c=github-nyc)
+- [Find a spot on the map](https://nakedextracrispy.com/map?c=github-map)
+
+## Development
 
 ### Email during development
 
@@ -42,8 +50,15 @@ Use a separate tag for each placement. For example, use
 underscores and hyphens, up to 40 characters. Keep personal information out of tags.
 
 Sign in as an admin and open `/growth` for the last 7 days or
-`/growth?days=28` for the last 28 days. Compare counts by landing page,
-source and campaign. A visit is a session that started in the selected period.
+`/growth?days=28` for the last 28 days. Compare placements by campaign tag.
+Each tag combines all landing pages and sources. Expand a tag with multiple
+pairs to see each count. Direct includes apps that hide the referral source.
+The 7-day goal for a first test is 5 engaged visits per placement. At 30 visits
+per tag, the report also shows percentages for engagement and Maps clicks.
+Treat them as rough estimates. Repeat the test before changing your approach.
+Untagged visits and shared links appear separately.
+
+A visit is a session that started in the selected period.
 A new tag, a new tab or 30 minutes without a tracked action can start another
 session. Each step counts once per session. We store a random ID in session
 storage. We omit browsers that block it, signed-in admins and the exact tag
@@ -66,8 +81,8 @@ For a small test, manually post one Instagram Story per city. Use the city
 link below in a link sticker. Compare visits and engagement by campaign
 in `/growth`.
 
-- Denver <https://nakedextracrispy.com/cities/co/denver?c=ig-story-denver-1>
-- NYC <https://nakedextracrispy.com/cities/ny/new-york-city?c=ig-story-nyc-1>
+- Denver `https://nakedextracrispy.com/cities/co/denver?c=ig-story-denver-1`
+- NYC `https://nakedextracrispy.com/cities/ny/new-york-city?c=ig-story-nyc-1`
 
 The test does not require GitHub Actions. Only an authorized operator
 should select **Run workflow** in **Instagram (manual run may publish)**.

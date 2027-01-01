@@ -4,7 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { growthReport } from "../../src/server/growthReport";
 import { siteConfig } from "../../src/siteConfig";
 
-test("the report separates shared links from handoffs and dates each reviewer by their first rating", async () => {
+test("the report combines placements, separates shared links and dates each reviewer by their first rating", async () => {
   const prisma = new PrismaClient({ adapter: new PrismaLibSql({ url: ":memory:" }) });
   const now = Date.parse("2027-01-01T12:00:00Z");
   const weekAgo = now - 7 * 86_400_000;
@@ -17,17 +17,25 @@ test("the report separates shared links from handoffs and dates each reviewer by
     await prisma.$executeRaw`CREATE TABLE Wing (userId TEXT, createdAt DATETIME)`;
     const empty = await growthReport(prisma, 7, now);
     expect(empty.totals.visits).toBe(0);
-    expect(empty.groups).toEqual([]);
+    expect(empty.placements).toEqual([]);
+    expect(empty.otherTraffic).toEqual([]);
 
     await prisma.$executeRaw`
-      INSERT INTO GuideVisit (createdAt, landing, source, campaign, engaged, share) VALUES
-        (${weekAgo}, 'denver', 'reddit', 'smoke-test', ${now}, ${now}),
+      INSERT INTO GuideVisit VALUES
+        (${weekAgo}, 'denver', 'reddit', 'smoke-test', ${now}, ${now}, ${now}, ${now}, ${now}, ${now}, ${now}),
+        ('2027-01-01T10:00:00Z', 'denver', 'direct', 'smoke-test', ${now}, ${now}, ${now}, ${now}, ${now}, ${now}, ${now})`;
+    await prisma.$executeRaw`
+      INSERT INTO GuideVisit (createdAt, landing, source, campaign, engaged, maps) VALUES
         ('2027-01-01 11:30:00', 'denver', 'reddit', 'smoke-test', NULL, NULL),
-        ('2027-01-01T10:00:00Z', 'denver', 'direct', 'smoke-test', NULL, NULL),
-        (${now}, 'spot', 'direct', 'smoke-test', NULL, NULL),
+        (${now}, 'spot', 'direct', 'smoke-test', ${now}, NULL),
+        (${now}, 'home', 'direct', 'flyer', NULL, NULL),
+        (${now}, 'home', 'direct', 'flyer', NULL, NULL),
+        (${now}, 'spot', 'social', 'post', ${now}, ${now}),
+        (${now}, 'home', 'google', 'untagged', NULL, NULL),
         (${now}, 'spot', 'direct', 'share-spot', NULL, NULL),
-        (${now}, 'spot', 'direct', 'smoke', NULL, NULL),
+        (${now}, 'spot', 'direct', 'smoke', ${now}, ${now}),
         ('2026-12-25 11:59:59', 'denver', 'unknown', 'share-guide', NULL, NULL),
+        ('2026-12-12 00:00:00', 'denver', 'unknown', 'smoke-test', NULL, NULL),
         ('2026-12-04T11:59:59Z', 'home', 'unknown', 'old', NULL, NULL)`;
     await prisma.$executeRaw`
       INSERT INTO Wing VALUES
@@ -38,17 +46,31 @@ test("the report separates shared links from handoffs and dates each reviewer by
 
     const week = await growthReport(prisma, 7, now);
     expect(week).toMatchObject({
-      totals: { visits: 5, engaged: 1, shares: 1 }, sharedLinkVisits: 1, newReviewers: 1,
+      totals: { visits: 9, engaged: 4, maps: 3, shares: 2, started: 2, form: 2, photo: 2, saved: 2 },
+      sharedLinkVisits: 1, newReviewers: 1,
+      placements: [
+        {
+          campaign: "smoke-test",
+          counts: { visits: 4, engaged: 3, maps: 2, shares: 2, started: 2, form: 2, photo: 2, saved: 2 },
+          sources: [
+            { landing: "denver", source: "reddit", counts: { visits: 2, shares: 1, saved: 1 } },
+            { landing: "denver", source: "direct", counts: { visits: 1, maps: 1, saved: 1 } },
+            { landing: "spot", source: "direct", counts: { visits: 1, engaged: 1, maps: 0 } },
+          ],
+        },
+        { campaign: "post", counts: { visits: 1, engaged: 1 } },
+        { campaign: "flyer", counts: { visits: 2, engaged: 0 } },
+      ],
     });
-    expect(week.groups).toHaveLength(4);
-    expect(week.groups[0]).toMatchObject({
-      landing: "denver", source: "reddit", campaign: "smoke-test", counts: { visits: 2, shares: 1 },
-    });
-    expect(week.groups.find(group => group.campaign === "share-spot")?.counts.shares).toBe(0);
+    expect(week.otherTraffic.map(entry => entry.campaign).sort()).toEqual(["share-spot", "untagged"]);
+    expect(week.otherTraffic.find(entry => entry.campaign === "share-spot")?.counts.shares).toBe(0);
     const month = await growthReport(prisma, 28, now);
     expect(month).toMatchObject({
-      totals: { visits: 6, shares: 1 }, sharedLinkVisits: 2, newReviewers: 2,
+      totals: { visits: 11, shares: 2 }, sharedLinkVisits: 2, newReviewers: 2,
     });
+    expect(month.placements[0]?.counts.visits).toBe(5);
+    expect(month.placements[0]?.sources).toContainEqual(expect.objectContaining({ source: "unknown" }));
+    expect(month.otherTraffic.map(entry => entry.campaign).sort()).toEqual(["share-guide", "share-spot", "untagged"]);
   } finally {
     await prisma.$disconnect();
   }
