@@ -5,8 +5,24 @@ import { appRouter } from "../../src/server/trpc/router/_app";
 const closedId = "clmtxv47c0005mh0811uwasff";
 const closedPath = `/spots/${closedId}`;
 
-test.describe("closed venue HTML", () => {
+test.describe("inactive venue HTML", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("unverified addresses have a way back without advertising a restaurant", async ({ page, request }) => {
+    const path = "/spots/clef07mg20001lf08o9q69f34";
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).not.toContain(path);
+    for (const url of [path, `${path}/addWing`]) {
+      const response = await page.goto(url);
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("This spot is unlisted");
+      await expect(page.getByRole("link", { name: "Back to spots" })).toHaveAttribute("href", "/spots");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.locator('link[rel="canonical"], meta[property="og:url"], script[type="application/ld+json"]')).toHaveCount(0);
+      await expect(page.locator('form, button, a[href*="google.com/maps"], a[href$="/addWing"]')).toHaveCount(0);
+      expect(await response!.text()).not.toContain("Unverified entry");
+    }
+  });
 
   test("the spot and review still show the history but stay out of the sitemap", async ({ page, request }) => {
     const sitemap = await (await request.get("/sitemap.xml")).text();

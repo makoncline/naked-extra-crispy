@@ -30,7 +30,11 @@ import { ArrowDown, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
-  const { id: spotId } = props;
+  if ("unlisted" in props) return <UnlistedSpotPage />;
+  return <SpotDetail spotId={props.id} />;
+};
+
+const SpotDetail = ({ spotId }: { spotId: string }) => {
   const { data: spot, isLoading } = trpc.public.getSpot.useQuery({ spotId });
   if (isLoading) {
     return <Loading />;
@@ -132,7 +136,10 @@ export async function getStaticProps(
   const spotId = context.params?.id;
   if (!spotId) return { notFound: true } as const;
   try {
-    await ssg.public.getSpot.fetch({ spotId });
+    const spot = await ssg.public.getSpot.fetch({ spotId });
+    if (spot.venue?.unlisted) {
+      return { props: { unlisted: true }, revalidate: siteConfig.revalidate } as const;
+    }
   } catch (error) {
     const cause = error instanceof TRPCError ? error.cause : error;
     if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2025") {
