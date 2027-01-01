@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { cityGuides } from "@/lib/cityGuides";
 import { prisma } from "../../server/db/client";
-import { isClosedSpot } from "../../server/venueDetails";
+import { isInactiveSpot } from "../../server/venueDetails";
 import { env } from "../../env/server.mjs";
 
 function getSitemapEntry(path: string, lastmod?: Date) {
@@ -28,7 +28,7 @@ export default async function handler(
     },
   });
   for (const spot of spots) {
-    if (isClosedSpot(spot.id)) continue;
+    if (isInactiveSpot(spot.id)) continue;
     let lastmod = spot.updatedAt;
     for (const wing of spot.wings) {
       if (wing.updatedAt > lastmod) lastmod = wing.updatedAt;

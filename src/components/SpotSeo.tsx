@@ -1,4 +1,5 @@
 import { LocalBusinessJsonLd } from "next-seo";
+import Link from "next/link";
 import { NextSeo } from "@/components/Seo";
 import { env } from "@/env/client.mjs";
 import { toCloudinaryOgUrl, toCloudinaryUrl } from "@/lib/cloudinary";
@@ -18,6 +19,19 @@ function excerpt(body: string) {
   const text = seoText(body).replace(/\s+/g, " ");
   const characters = Array.from(text);
   return characters.length > 80 ? characters.slice(0, 79).join("").trimEnd() + "…" : text;
+}
+
+export function UnlistedSpotPage() {
+  return (
+    <>
+      <NextSeo title="Unlisted wing spot" description="We could not verify this spot." noindex />
+      <main className="page-width grid max-w-lg justify-items-start gap-5 py-10">
+        <h1>This spot is unlisted</h1>
+        <p>We could not verify this spot.</p>
+        <Link href="/spots" className="font-bold underline">Back to spots</Link>
+      </main>
+    </>
+  );
 }
 
 export function SpotSeo({ spot }: { spot: Spot }) {

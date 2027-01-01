@@ -7,18 +7,23 @@ import { ContributionSignIn } from "@/components/ContributionSignIn";
 import { useRouter } from "next/router";
 import { AddWingForm } from "../../../components/AddWingForm";
 import { NextSeo } from "@/components/Seo";
+import { UnlistedSpotPage } from "@/components/SpotSeo";
 import { Layout } from "../../../components/Layout";
 import { Loading } from "../../../components/Loading";
 import { trpc } from "../../../utils/trpc";
+import { isUnlistedSpot } from "@/server/venueDetails";
 
-const AddWing: NextPage<{ spotId: string }> = ({ spotId }) => (
-  <>
-    <NextSeo title="Add a wing rating" noindex />
-    <Layout>
-      <RatingContent spotId={spotId} />
-    </Layout>
-  </>
-);
+const AddWing: NextPage<{ spotId: string; unlisted: boolean }> = ({ spotId, unlisted }) => {
+  if (unlisted) return <UnlistedSpotPage />;
+  return (
+    <>
+      <NextSeo title="Add a wing rating" noindex />
+      <Layout>
+        <RatingContent spotId={spotId} />
+      </Layout>
+    </>
+  );
+};
 
 const RatingContent = ({ spotId }: { spotId: string }) => {
   const router = useRouter();
@@ -84,7 +89,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   }
 
   return {
-    props: { spotId: id },
+    props: { spotId: id, unlisted: isUnlistedSpot(id) },
   };
 }
 

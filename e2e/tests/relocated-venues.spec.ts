@@ -28,6 +28,16 @@ const trionas = {
     lat: 40.7354827, lng: -73.985978,
   },
 };
+const peckish = {
+  oldSpotId: "cm2m7uzii0001w94773u9kviy",
+  oldStreet: "1320 College Ave",
+  input: {
+    name: "Peckish Pizza and Wings - Boulder", city: "Boulder", state: "CO",
+    placeId: "ChIJy_u6mIPta4cRA41jjnW3KpU",
+    address: "1119 13th St, Boulder, CO 80302, USA",
+    lat: 40.0076426, lng: -105.2765195,
+  },
+};
 
 const test = base.extend<{ url: string; prisma: PrismaClient; deliveries: () => number }>({
   url: async ({}, run) => {
@@ -83,7 +93,7 @@ function seedArchive(prisma: PrismaClient, { oldSpotId, oldStreet, input }: type
   });
 }
 
-for (const move of [stout, trionas]) {
+for (const move of [stout, trionas, peckish]) {
   test(`${move.input.name} keeps its history on concurrent adds from separate connections`, async ({ prisma, deliveries, url }) => {
     const { oldSpotId, input } = move;
     const before = await seedArchive(prisma, move);
@@ -159,6 +169,34 @@ test("a unique constraint failure on the new place rolls back both writes", asyn
   expect(await prisma.spot.count()).toBe(1);
   expect(await prisma.place.findMany()).toEqual([before.place]);
   expect(deliveries()).toBe(0);
+});
+
+test("unlisted spots stay out of active results and reject duplicate adds and ratings", async ({ prisma }) => {
+  const caller = visitor(prisma);
+  const active = await caller.auth.createSpot({ ...stout.input, placeId: "active", name: "New York Wings" });
+  for (const { spotId, name } of [
+    { spotId: "clfcxcx0v0006mf085xtaigbh", name: "New York" },
+    { spotId: "clef07mg20001lf08o9q69f34", name: "zzzzz" },
+  ]) {
+    const placeId = `place-${spotId}`;
+    const details = { name, city: "New York", state: "NY", address: "New York, NY", lat: 40.71, lng: -74 };
+    await prisma.spot.create({
+      data: {
+        id: spotId, userId: "reviewer", name, city: details.city, state: details.state,
+        place: { create: { id: placeId, ...details } },
+      },
+    });
+    expect(await caller.public.getSpot({ spotId })).toMatchObject({
+      place: null, venue: { unlisted: true }, numWings: 0,
+    });
+    await expect(caller.auth.createSpot({ ...details, placeId, name: "Changed" }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller.auth.createWing({
+      spotId, review: "Test rating", rating: 8,
+      mainImageId: "test-photo", drumImageId: null, flatImageId: null,
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }
+  expect(await caller.public.getAllSpots()).toMatchObject([{ id: active.id, numWings: 0 }]);
 });
 
 test("an ordinary duplicate returns the first spot without a second notification", async ({ prisma, deliveries }) => {

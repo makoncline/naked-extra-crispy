@@ -5,8 +5,9 @@ const places = ["Alpha", "Beta", "Slow", "Rejected", "Incomplete"].map(name => (
 }));
 
 class AutocompleteService {
-  getPlacePredictions({ input }, callback) {
-    const matches = places.filter(place => place.description.startsWith(input));
+  getPlacePredictions(request, callback) {
+    window.lastPredictionRequest = request;
+    const matches = places.filter(place => place.description.startsWith(request.input));
     callback(matches, matches.length ? "OK" : "ZERO_RESULTS");
   }
 }

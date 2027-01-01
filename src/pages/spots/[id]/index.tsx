@@ -17,7 +17,7 @@ import { ImageDisplay } from "../../../components/ImageDisplay";
 import { Card } from "../../../components/Card";
 import { WingsDisplay } from "../../../components/WingsDisplay";
 import { ShareLink } from "@/components/ShareLink";
-import { SpotSeo } from "@/components/SpotSeo";
+import { SpotSeo, UnlistedSpotPage } from "@/components/SpotSeo";
 import { TruckSchedule, VenueNote } from "@/components/SpotInfo";
 import { siteConfig } from "../../../siteConfig";
 import { prisma } from "../../../server/db/client";
@@ -39,6 +39,7 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     return <Error statusCode={404} />;
   }
   const { name, wings, venue } = spot;
+  if (venue?.unlisted) return <UnlistedSpotPage />;
   const reviewers = wings.length > 1
     ? formatReviewers(new Set(wings.map((wing) => wing.user.id)).size)
     : undefined;

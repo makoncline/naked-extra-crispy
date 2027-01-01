@@ -10,8 +10,14 @@ import { sendEmail } from "../../sendEmail";
 import { Prisma } from "@prisma/client";
 import getDistance from "geolib/es/getDistance";
 import { setTimeout as delay } from "node:timers/promises";
-import { isClosedSpot, normalizeSpot, relocatedVenue } from "../../venueDetails";
+import { isClosedSpot, isUnlistedSpot, normalizeSpot, relocatedVenue } from "../../venueDetails";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
+
+function requireListedSpot(spotId: string) {
+  if (isUnlistedSpot(spotId)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "This spot is unlisted." });
+  }
+}
 
 const ratingSpotSelect = {
   id: true,
@@ -135,6 +141,7 @@ export const authRouter = router({
         select: { spotId: true },
       });
       if (!existing || (move && isClosedSpot(existing.spotId))) throw failure;
+      requireListedSpot(existing.spotId);
       return { id: existing.spotId };
     }),
   createWing: protectedProcedure
@@ -152,6 +159,7 @@ export const authRouter = router({
     .mutation(async ({ input, ctx }) => {
       const { visit: guideVisit, mainImageId, drumImageId, flatImageId, ...wingReview } = input;
       const { spotId } = wingReview;
+      requireListedSpot(spotId);
       if (isClosedSpot(spotId)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
