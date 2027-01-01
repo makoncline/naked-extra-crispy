@@ -7,14 +7,14 @@ const emptyCounts = {
 };
 export type Counts = typeof emptyCounts;
 type Group = { landing: string; source: string; campaign: string } & Record<keyof Counts, bigint>;
-type AccountCounts = {
-  googleLinked: bigint;
-  rated: bigint;
-  spotOnly: bigint;
-  neither: bigint;
-  unlinked: bigint;
-  unlinkedRated: bigint;
+type AccountActivity = {
+  userId: string;
+  googleId: string | null;
+  firstWing: bigint | null;
+  firstSpot: bigint | null;
 };
+const emptyLinked = { googleLinked: 0, rated: 0, spotOnly: 0, neither: 0 };
+type AccountYear = { year: number | null } & typeof emptyLinked;
 export type Campaign = {
   campaign: string;
   counts: Counts;
@@ -24,6 +24,57 @@ export type Campaign = {
 // SQLite holds both millisecond timestamps and text dates from different writers.
 const createdSeconds = Prisma.sql`CASE typeof(createdAt)
   WHEN 'integer' THEN createdAt / 1000 ELSE unixepoch(createdAt) END`;
+const createdMilliseconds = Prisma.sql`CASE typeof(createdAt)
+  WHEN 'integer' THEN createdAt ELSE round(unixepoch(createdAt, 'subsec') * 1000) END`;
+
+const googleSignInStart = Date.parse("2022-10-16T18:00:00Z");
+const firstYear = new Date(googleSignInStart).getUTCFullYear();
+
+function cuidTime(id: string, now: number) {
+  if (!/^c[0-9a-z]{24}$/.test(id)) return null;
+  const time = parseInt(id.slice(1, 9), 36);
+  return time >= googleSignInStart && time <= now + 5 * 60_000 ? time : null;
+}
+
+function estimatedYear({ userId, googleId, firstWing, firstSpot }: AccountActivity, now: number) {
+  const userTime = cuidTime(userId, now);
+  const linkTime = cuidTime(googleId ?? "", now);
+  if (userTime === null || linkTime === null || Math.abs(userTime - linkTime) > 60_000) return null;
+  const year = new Date(userTime).getUTCFullYear();
+  if (year !== new Date(linkTime).getUTCFullYear()) return null;
+  const earliest = Math.max(userTime, linkTime) - 60_000;
+  if (firstWing !== null && Number(firstWing) < earliest) return null;
+  if (firstSpot !== null && Number(firstSpot) < earliest) return null;
+  return year;
+}
+
+function accountSummary(accounts: AccountActivity[], now: number) {
+  const allTimeAccounts = { ...emptyLinked, unlinked: 0, unlinkedRated: 0 };
+  const accountYears: AccountYear[] = [];
+  const currentYear = new Date(now).getUTCFullYear();
+  for (let year = firstYear; year <= currentYear; year++) {
+    accountYears.push({ year, ...emptyLinked });
+  }
+  const unknown = { year: null, ...emptyLinked };
+  for (const account of accounts) {
+    const rated = account.firstWing !== null;
+    if (account.googleId === null) {
+      allTimeAccounts.unlinked++;
+      if (rated) allTimeAccounts.unlinkedRated++;
+      continue;
+    }
+    const year = estimatedYear(account, now);
+    const row = year === null ? unknown : accountYears[year - firstYear] ?? unknown;
+    const activity = rated ? "rated" : account.firstSpot !== null ? "spotOnly" : "neither";
+    allTimeAccounts.googleLinked++;
+    allTimeAccounts[activity]++;
+    row.googleLinked++;
+    row[activity]++;
+  }
+  if (unknown.googleLinked === allTimeAccounts.googleLinked) accountYears.length = 0;
+  if (unknown.googleLinked > 0) accountYears.push(unknown);
+  return { allTimeAccounts, accountYears };
+}
 
 export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Date.now()) {
   const end = Math.floor(now / 1000);
@@ -44,21 +95,21 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
         GROUP BY userId
         HAVING min(${createdSeconds}) BETWEEN ${start} AND ${end}
       )`,
-    prisma.$queryRaw<AccountCounts[]>`
-      WITH users AS MATERIALIZED (
-        SELECT EXISTS (SELECT 1 FROM Account WHERE userId = u.id AND provider = 'google') AS linked,
-               EXISTS (SELECT 1 FROM Wing WHERE userId = u.id) AS rated,
-               EXISTS (SELECT 1 FROM Spot WHERE userId = u.id) AS hasSpot
-        FROM User u
-        WHERE u.id NOT IN (${Prisma.join(siteConfig.adminUserIds)})
-      )
-      SELECT count(*) FILTER (WHERE linked) AS googleLinked,
-             count(*) FILTER (WHERE linked AND rated) AS rated,
-             count(*) FILTER (WHERE linked AND NOT rated AND hasSpot) AS spotOnly,
-             count(*) FILTER (WHERE linked AND NOT rated AND NOT hasSpot) AS neither,
-             count(*) FILTER (WHERE NOT linked) AS unlinked,
-             count(*) FILTER (WHERE NOT linked AND rated) AS unlinkedRated
-      FROM users`,
+    // Fixed-width CUID v1 timestamps sort in creation order.
+    prisma.$queryRaw<AccountActivity[]>`
+      SELECT u.id AS userId, a.googleId, w.firstWing, s.firstSpot
+      FROM User u
+      LEFT JOIN (
+        SELECT userId, min(coalesce(id, '')) AS googleId FROM Account
+        WHERE provider = 'google' GROUP BY userId
+      ) a ON a.userId = u.id
+      LEFT JOIN (
+        SELECT userId, min(coalesce(${createdMilliseconds}, 0)) AS firstWing FROM Wing GROUP BY userId
+      ) w ON w.userId = u.id
+      LEFT JOIN (
+        SELECT userId, min(coalesce(${createdMilliseconds}, 0)) AS firstSpot FROM Spot GROUP BY userId
+      ) s ON s.userId = u.id
+      WHERE u.id NOT IN (${Prisma.join(siteConfig.adminUserIds)})`,
   ]);
 
   const totals = { ...emptyCounts };
@@ -92,14 +143,8 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
     b.counts.engaged - a.counts.engaged || b.counts.maps - a.counts.maps ||
     b.counts.visits - a.counts.visits || a.campaign.localeCompare(b.campaign)
   );
-  const account = accounts[0]!;
-  const allTimeAccounts = {
-    googleLinked: Number(account.googleLinked),
-    rated: Number(account.rated),
-    spotOnly: Number(account.spotOnly),
-    neither: Number(account.neither),
-    unlinked: Number(account.unlinked),
-    unlinkedRated: Number(account.unlinkedRated),
+  return {
+    days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total),
+    ...accountSummary(accounts, now),
   };
-  return { days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total), allTimeAccounts };
 }
