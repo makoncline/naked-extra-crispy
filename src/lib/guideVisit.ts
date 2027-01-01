@@ -21,6 +21,7 @@ export const visitEvent = visit.extend({
 const key = "guide-visit";
 
 export type GuideVisit = z.infer<typeof visit>;
+export type VisitSeedLanding = CityGuideId | "home" | "spots" | "ratings" | "spot" | "wing";
 export type VisitEvent = z.infer<typeof visitEvent>["event"];
 
 export function countsAsEngagement(event: VisitEvent | "spotSaved" | "saved", landing: GuideVisit["landing"]) {
@@ -87,7 +88,7 @@ export function whenPageVisible(callback: () => void) {
   return () => document.removeEventListener("visibilitychange", onVisible);
 }
 
-// This function also runs in the guide HTML. Keep its dependencies explicit.
+// This function also runs in the initial HTML. Keep its dependencies explicit.
 function prepareVisit(
   page: GuideVisit["landing"],
   key: string,
@@ -106,6 +107,12 @@ function prepareVisit(
   } catch {
     // Treat damaged storage as an empty session.
   }
+  // The inline script runs before Zod loads. Older visits can omit source and page.
+  if (!validate && raw && (
+    typeof raw.id !== "string" || !raw.id || typeof raw.landing !== "string" || !raw.landing ||
+    typeof raw.campaign !== "string" || !pattern.test(raw.campaign) ||
+    !Number.isFinite(raw.expires) || !Array.isArray(raw.sent)
+  )) raw = undefined;
   const previous: z.infer<typeof storedVisit> | undefined = validate ? validate(raw) : raw;
   const now = Date.now();
   const expires = now + 30 * 60_000;
@@ -126,12 +133,14 @@ function prepareVisit(
   return { previous, data, expires };
 }
 
-export const guideVisitScript = typeof window === "undefined" ? `(${whenPageVisible})(() => {
-  try {
-    const guide = ${JSON.stringify(guidePaths)}[window.location.pathname];
-    if (guide) (${prepareVisit})(guide, ${JSON.stringify(key)}, ${campaignPattern}, ${visitSource});
-  } catch {}
-});` : "";
+export function visitSeedScript(landing: VisitSeedLanding) {
+  if (typeof window !== "undefined") return "";
+  return `(${whenPageVisible})(() => {
+    try {
+      (${prepareVisit})(${JSON.stringify(landing)}, ${JSON.stringify(key)}, ${campaignPattern}, ${visitSource});
+    } catch {}
+  });`;
+}
 
 let lastPath: string | undefined;
 

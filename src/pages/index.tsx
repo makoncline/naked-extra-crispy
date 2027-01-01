@@ -4,6 +4,7 @@ import { trpc } from "../utils/trpc";
 import { NextSeo } from "@/components/Seo";
 import { env } from "@/env/client.mjs";
 import { SpotsDisplay } from "../components/SpotsDisplay";
+import { EarlyVisit } from "@/components/EarlyVisit";
 import { Layout } from "../components/Layout";
 import { Hero } from "../components/Hero";
 import { Loading } from "../components/Loading";
@@ -29,23 +30,26 @@ const Home: NextPage = () => {
     ? `Explore ${ratingCount} for Buffalo wings at ${spotCount}. Find wings near you on the map or browse the Denver and New York City guides.`
     : "Find Buffalo wing spots on the map, read reviews and add your own rating.";
   return (
-    <Layout wide>
-      <NextSeo
-        title={title}
-        description={description}
-        canonical={`${env.NEXT_PUBLIC_BASE_URL}/`}
-      />
-      <Head>
-        <meta name="google-site-verification" content="xfpqBD3U29mpKqPf2a4H7tJuUzo3sHQ1JH4YEZ9X0P8" />
-      </Head>
-      <Hero spots={spots} />
-      <div className="page-width py-7">
-        {isLoading ? <Loading /> : <SpotsDisplay spots={spots} home />}
-        <div className="mx-auto mt-12 max-w-xl">
-          <Contact userEmail={session?.user?.email || undefined} />
+    <>
+      <EarlyVisit landing="home" />
+      <Layout wide>
+        <NextSeo
+          title={title}
+          description={description}
+          canonical={`${env.NEXT_PUBLIC_BASE_URL}/`}
+        />
+        <Head>
+          <meta name="google-site-verification" content="xfpqBD3U29mpKqPf2a4H7tJuUzo3sHQ1JH4YEZ9X0P8" />
+        </Head>
+        <Hero spots={spots} />
+        <div className="page-width py-7">
+          {isLoading ? <Loading /> : <SpotsDisplay spots={spots} home />}
+          <div className="mx-auto mt-12 max-w-xl">
+            <Contact userEmail={session?.user?.email || undefined} />
+          </div>
         </div>
-      </div>
-    </Layout>
+      </Layout>
+    </>
   );
 };
 

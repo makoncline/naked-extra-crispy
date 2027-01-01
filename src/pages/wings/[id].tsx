@@ -12,6 +12,7 @@ import { Loading } from "../../components/Loading";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
+import { EarlyVisit } from "@/components/EarlyVisit";
 import { Layout } from "../../components/Layout";
 import { WingDisplay } from "../../components/WingDisplay";
 import { TruckSchedule, VenueNote } from "@/components/SpotInfo";
@@ -114,6 +115,7 @@ const WingReview = ({ wingId }: { wingId: string }) => {
   );
   return (
     <>
+      {!spot.venue?.unlisted && <EarlyVisit landing="wing" />}
       <NextSeo
         title={`${title} | ${siteConfig.title}`}
         description={description}
