@@ -1,9 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { env } from "../../../env/server.mjs";
 import { toCloudinaryUrlForIg } from "../../../lib/cloudinary";
 import { router, authTokenProtectedProcedure } from "../trpc";
 import { siteConfig } from "../../../siteConfig";
-import { getErrorMessage } from "../../lib/getErrorMessage";
+import { normalizeSpot, spotIdsWithoutFixedLocation } from "../../venueDetails";
 import { z } from "zod";
 
 const socialPostTypes = ["ig-post", "ig-story"] as const;
@@ -22,6 +21,8 @@ export const socialRouter = router({
       const { type } = input;
       const wing = await ctx.prisma.wing.findFirst({
         where: {
+          spotId: { notIn: spotIdsWithoutFixedLocation },
+          spot: { place: { isNot: null } },
           socialPosts: {
             none: {
               type: type,
@@ -41,7 +42,8 @@ export const socialRouter = router({
           },
           spot: {
             select: {
-              name: true,
+              id: true,
+              city: true,
               place: {
                 select: {
                   name: true,
@@ -53,13 +55,14 @@ export const socialRouter = router({
               },
             },
           },
-          createdAt: true,
         },
         orderBy: {
           createdAt: "asc",
         },
       });
       if (!wing) return null;
+      const { place } = normalizeSpot(wing.spot);
+      if (!place) return null;
       const mainImage = wing.images.find((image) => image.type === "main");
       if (!mainImage) {
         throw new TRPCError({
@@ -74,13 +77,7 @@ export const socialRouter = router({
         drum: drumImage ? toCloudinaryUrlForIg(drumImage.key) : null,
         flat: flatImage ? toCloudinaryUrlForIg(flatImage.key) : null,
       };
-      if (!wing.spot.place) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: `No place data found for wing ${wing.id}.`,
-        });
-      }
-      const { lat, lng, name, city, state } = wing.spot.place;
+      const { lat, lng, name, city, state } = place;
 
       return {
         id: wing.id,

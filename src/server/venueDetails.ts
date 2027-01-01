@@ -158,3 +158,7 @@ export function normalizeSpot<T extends { id: string; city: string; place: objec
     ...(venue && { venue }),
   };
 }
+
+export const spotIdsWithoutFixedLocation = Object.keys(corrections).filter(
+  (id) => isClosedSpot(id) || corrections[id]?.venue?.mobile
+);
