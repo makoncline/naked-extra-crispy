@@ -1,4 +1,5 @@
-import { useSession, signIn } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { ContributionSignIn } from "@/components/ContributionSignIn";
 import { AddSpotForm } from "../../components/AddSpotForm";
 import { Loading } from "../../components/Loading";
 import { useRouter } from "next/router";
@@ -9,11 +10,11 @@ import { GoogleMapsApiProvider } from "../../components/GoogleMapsApiProvider";
 const AddSpot = () => (
   <>
     <NextSeo title="Add a wing spot" noindex />
-    <SignedInAddSpot />
+    <AddSpotContent />
   </>
 );
 
-const SignedInAddSpot = () => {
+const AddSpotContent = () => {
   const router = useRouter();
   const { data: session, status } = useSession();
   if (status === "loading") {
@@ -21,8 +22,11 @@ const SignedInAddSpot = () => {
   }
   const userId = session?.user?.id;
   if (!userId) {
-    void signIn("google");
-    return null;
+    return (
+      <Layout>
+        <ContributionSignIn />
+      </Layout>
+    );
   }
   return (
     <GoogleMapsApiProvider>

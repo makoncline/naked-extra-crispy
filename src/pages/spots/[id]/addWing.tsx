@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { trackVisit, whenPageVisible } from "@/lib/guideVisit";
 import { NextPage, GetServerSidePropsContext } from "next";
-import { useSession, signIn } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import Link from "next/link";
+import { ContributionSignIn } from "@/components/ContributionSignIn";
 import { useRouter } from "next/router";
 import { AddWingForm } from "../../../components/AddWingForm";
 import { NextSeo } from "@/components/Seo";
@@ -12,36 +14,55 @@ import { trpc } from "../../../utils/trpc";
 const AddWing: NextPage<{ spotId: string }> = ({ spotId }) => (
   <>
     <NextSeo title="Add a wing rating" noindex />
-    <SignedInAddWing spotId={spotId} />
+    <Layout>
+      <RatingContent spotId={spotId} />
+    </Layout>
   </>
 );
 
-const SignedInAddWing = ({ spotId }: { spotId: string }) => {
+const RatingContent = ({ spotId }: { spotId: string }) => {
   const router = useRouter();
-  const { data: spot } = trpc.public.getSpotName.useQuery({ spotId });
+  const { data: spot, isLoading, refetch } = trpc.public.getSpotName.useQuery(
+    { spotId },
+    { retry: false }
+  );
   const { data: session, status } = useSession();
-  const isLoading = status === "loading" || !spot;
   const userId = session?.user?.id;
-  const signInSpot = useRef<string | undefined>(undefined);
+  const startedSpot = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (isLoading || userId || signInSpot.current === spotId) return;
+    if (!spot || status === "loading" || userId || startedSpot.current === spotId) return;
     return whenPageVisible(() => {
-      signInSpot.current = spotId;
+      startedSpot.current = spotId;
       trackVisit("ratingStart");
-      void signIn("google");
     });
-  }, [isLoading, userId, spotId]);
-  if (isLoading || !userId) return <Loading />;
+  }, [spot, status, userId, spotId]);
+
+  if (isLoading || status === "loading") return <Loading />;
+  if (!spot) {
+    return (
+      <div className="mx-auto grid max-w-lg justify-items-start gap-5">
+        <h1>We could not load this spot</h1>
+        <p>Try again or find the restaurant in the list of wing spots.</p>
+        <button type="button" className="punch dice" onClick={() => void refetch()}>
+          Try again
+        </button>
+        <Link href="/spots" className="font-bold underline">Back to spots</Link>
+      </div>
+    );
+  }
+  if (!userId) return <ContributionSignIn spot={{ id: spotId, name: spot.name }} />;
+
   return (
-    <Layout>
+    <>
       <h1 className="text-3xl font-black">{spot.name}</h1>
       <div className="h-4" />
       <AddWingForm
         spotId={spotId}
-        spotName={spot!.name}
+        spotName={spot.name}
         onSuccess={() => void router.push(`/spots/${spotId}`)}
       />
-    </Layout>
+    </>
   );
 };
 

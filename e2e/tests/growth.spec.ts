@@ -21,7 +21,7 @@ async function showRating(page: Page) {
   });
 }
 
-test("a hidden rating waits for visibility before starting Google sign-in", async ({ page }) => {
+test("a hidden rating counts once when shown and waits for a click to sign in", async ({ page }) => {
   await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
   const events: string[] = [];
   page.on("request", (request) => {
@@ -30,9 +30,11 @@ test("a hidden rating waits for visibility before starting Google sign-in", asyn
     if (path === "/api/auth/signin/google") events.push("signIn");
   });
   await openHiddenRating(page);
-  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   expect(events).toEqual([]);
   await showRating(page);
+  await expect.poll(() => events).toEqual(["ratingStart"]);
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await page.waitForURL("https://accounts.google.com/**");
   expect(events).toEqual(["ratingStart", "signIn"]);
 });
@@ -45,6 +47,7 @@ test("blocked visit storage does not block Google sign-in", async ({ page }) => 
     });
   });
   await page.goto("/spots/cherry-creek-grill/addWing");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await page.waitForURL("https://accounts.google.com/**");
 });
 
@@ -87,6 +90,7 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   await expect(page.getByRole("link", { name: "All Denver wing spots" })).toHaveAttribute("href", guide);
   await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
   await page.getByRole("link", { name: "Add rating" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await page.waitForURL("https://accounts.google.com/**");
   await signIn(campaign);
   await openHiddenRating(page);
