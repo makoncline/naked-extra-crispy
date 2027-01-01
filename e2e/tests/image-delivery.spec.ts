@@ -32,7 +32,9 @@ test.describe("share artwork in the initial HTML", () => {
 
 test("wing photos use automatic delivery, JPEG sharing and a local fallback", async ({ page }) => {
   await page.goto("/wings/test-wing", { waitUntil: "domcontentloaded" });
-  const src = await page.getByAltText("Wings, photo 1").getAttribute("src");
+  const photo = page.getByAltText("Wings at Test Spot, photo 1");
+  await expect(photo).toHaveAttribute("loading", "eager");
+  const src = await photo.getAttribute("src");
   expect(src?.split(/[,/]/)).toEqual(expect.arrayContaining([
     "test-key", "c_fill", "w_800", "h_800", "ar_1:1", "q_auto", "f_auto",
   ]));

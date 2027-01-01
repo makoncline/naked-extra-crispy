@@ -11,13 +11,19 @@ export const WingDisplay = ({
 }) => {
   return (
     <Card key={wing.id} id={wing.id}>
-      <ImageDisplay imageKeys={wing.images.map((image) => image.key)} />
+      <ImageDisplay
+        imageKeys={wing.images.map((image) => image.key)}
+        name={wing.spot.name}
+        priority
+      />
       <Card.Body>
-        <p>{wing.review}</p>
-        <RatingDisplay rating={wing.rating} />
-        <span className="text-sm text-muted-foreground">
-          {formatDate(wing.createdAt)}
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <RatingDisplay rating={wing.rating} />
+          <time className="text-sm text-muted-foreground" dateTime={wing.createdAt.toISOString()}>
+            {formatDate(wing.createdAt)}
+          </time>
+        </div>
+        {wing.review.trim() && <p>{wing.review}</p>}
       </Card.Body>
     </Card>
   );
