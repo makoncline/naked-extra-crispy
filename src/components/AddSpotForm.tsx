@@ -31,6 +31,7 @@ export const AddSpotForm = ({
 }) => {
   const { isGoogleMapsApiReady } = useGoogleMapsApi();
   const [error, setError] = React.useState<string | null>(null);
+  const saving = React.useRef(false);
   const {
     register,
     handleSubmit,
@@ -48,11 +49,16 @@ export const AddSpotForm = ({
       void utils.invalidate();
     },
   });
+  const isSaving = createSpot.isPending || createSpot.isSuccess;
   const onSubmit: SubmitHandler<AddSpotInput> = async (data) => {
+    if (saving.current) return;
+    saving.current = true;
+    setError(null);
     try {
       const { id: spotId } = await createSpot.mutateAsync(data);
       onSuccess(spotId);
     } catch (error) {
+      saving.current = false;
       setError(error instanceof Error ? error.message : "Failed to add spot");
     }
   };
@@ -72,7 +78,7 @@ export const AddSpotForm = ({
     setError(null);
   };
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid w-full max-w-md gap-4">
+    <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="grid w-full max-w-md gap-4">
       <input {...register("city")} hidden readOnly />
       <input {...register("state")} hidden readOnly />
       <input {...register("placeId")} hidden readOnly />
@@ -86,8 +92,10 @@ export const AddSpotForm = ({
           {errors.name && (
             <p className="text-sm text-destructive">You have to select a place!</p>
           )}
-          <Button disabled={!isValid}>Add spot</Button>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <Button type="submit" disabled={!isValid || isSaving}>
+            {isSaving ? "Adding spot…" : "Add spot"}
+          </Button>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </>
       ) : (
         <div className="flex h-24 w-full items-center justify-center">

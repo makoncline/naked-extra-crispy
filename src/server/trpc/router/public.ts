@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { router, publicProcedure } from "../trpc";
 import { siteConfig } from "../../../siteConfig";
@@ -220,7 +221,7 @@ export const publicRouter = router({
   getWing: publicProcedure
     .input(z.object({ wingId: z.string() }))
     .query(async ({ input, ctx }) => {
-      const wing = await ctx.prisma.wing.findFirstOrThrow({
+      const wing = await ctx.prisma.wing.findUnique({
         where: {
           id: input.wingId,
         },
@@ -229,6 +230,9 @@ export const publicRouter = router({
           user: { select: { id: true } },
         },
       });
+      if (!wing) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Rating not found." });
+      }
       return { ...wing, spot: normalizeSpot(wing.spot) };
     }),
 });

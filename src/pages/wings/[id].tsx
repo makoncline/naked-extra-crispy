@@ -3,7 +3,8 @@ import type {
   GetStaticPropsContext,
   InferGetStaticPropsType,
 } from "next";
-import { Prisma } from "@prisma/client";
+import { useEffect, useRef } from "react";
+import { isTRPCClientError } from "@trpc/client";
 import { TRPCError } from "@trpc/server";
 import { trpc } from "../../utils/trpc";
 import Error from "next/error";
@@ -20,7 +21,7 @@ import { formatDate } from "@/lib/formatDate";
 import { trackVisit } from "@/lib/guideVisit";
 import { MapPin, Plus } from "lucide-react";
 import { createServerSideHelpers } from "@trpc/react-query/server";
-import { appRouter } from "../../server/trpc/router/_app";
+import { appRouter, type AppRouter } from "../../server/trpc/router/_app";
 import { createContextInner } from "../../server/trpc/context";
 import { prisma } from "../../server/db/client";
 import superjson from "superjson";
@@ -36,37 +37,63 @@ function reviewExcerpt(review: string) {
   return text.slice(0, end > 0 ? end : 159) + "…";
 }
 
-const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
-  const { id: wingId } = props;
+const Wing = ({ id }: InferGetStaticPropsType<typeof getStaticProps>) => (
+  <WingReview key={id} wingId={id} />
+);
+
+const WingReview = ({ wingId }: { wingId: string }) => {
   const router = useRouter();
   const utils = trpc.useUtils();
   const { data: session } = useSession();
-  const { data: wing, isLoading } = trpc.public.getWing.useQuery({ wingId });
+  const deleting = useRef(false);
+  useEffect(() => {
+    return () => {
+      deleting.current = false;
+    };
+  }, []);
   const deleteWing = trpc.auth.deleteWing.useMutation();
-  if (isLoading) {
+  const isDeleting =
+    deleteWing.isPending ||
+    deleteWing.isSuccess ||
+    deleteWing.error?.data?.code === "NOT_FOUND";
+  const { data: wing, error, isPending } = trpc.public.getWing.useQuery(
+    { wingId },
+    {
+      enabled: !isDeleting,
+      retry: (failureCount, error) =>
+        error.data?.code !== "NOT_FOUND" && failureCount < 3,
+    }
+  );
+  if (isPending) {
     return <Loading />;
   }
-  if (!wing) {
+  if (!isDeleting && error?.data?.code === "NOT_FOUND") {
     return <Error statusCode={404} />;
+  }
+  if (!wing) {
+    return <Error statusCode={500} />;
   }
   const isCreator = session?.user?.id === wing.user.id;
   const handleDelete = async () => {
-    const shouldDelete = window.confirm(
-      "Delete this rating? This can't be undone."
-    );
-    if (!shouldDelete) {
-      return;
-    }
+    if (deleting.current) return;
+    if (!window.confirm("Delete this rating? This can't be undone.")) return;
+    deleting.current = true;
+    let spotId = wing.spot.id;
     try {
-      const deletedWing = await deleteWing.mutateAsync({ wingId: wing.id });
-      void utils.public.getAllWings.invalidate();
-      void utils.public.getAllSpots.invalidate();
-      void utils.public.getRatings.invalidate();
-      void utils.public.getSpot.invalidate({ spotId: deletedWing.spotId });
-      void router.push(`/spots/${deletedWing.spotId}`);
-    } catch {
-      // Ignore and keep the button available for retry.
+      const deletedWing = await deleteWing.mutateAsync({ wingId });
+      spotId = deletedWing.spotId;
+    } catch (error) {
+      if (!isTRPCClientError<AppRouter>(error) || error.data?.code !== "NOT_FOUND") {
+        deleting.current = false;
+        return;
+      }
     }
+    void utils.public.getWing.invalidate({ wingId }, { refetchType: "none" });
+    void utils.public.getAllWings.invalidate();
+    void utils.public.getAllSpots.invalidate();
+    void utils.public.getRatings.invalidate();
+    void utils.public.getSpot.invalidate({ spotId });
+    if (deleting.current) void router.replace(`/spots/${spotId}`);
   };
   const { spot } = wing;
   const { closed, mobile } = spot.venue ?? {};
@@ -142,15 +169,20 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         <WingDisplay wing={wing} />
         <div className="h-8" />
         {isCreator && (
-          <div className="flex justify-end">
+          <div className="flex flex-col items-end gap-2">
+            {deleteWing.isError && !isDeleting && (
+              <p role="alert" className="text-sm text-destructive">
+                Failed to delete rating. Please try again.
+              </p>
+            )}
             <Button
               type="button"
               onClick={handleDelete}
               variant="ghost"
-              disabled={deleteWing.isPending}
+              disabled={isDeleting}
               className="h-auto p-0 text-xs text-muted-foreground underline underline-offset-2"
             >
-              {deleteWing.isPending ? "Deleting rating…" : "Delete rating"}
+              {isDeleting ? "Deleting rating…" : "Delete rating"}
             </Button>
           </div>
         )}
@@ -172,8 +204,7 @@ export async function getStaticProps(
   try {
     await ssg.public.getWing.fetch({ wingId });
   } catch (error) {
-    const cause = error instanceof TRPCError ? error.cause : error;
-    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2025") {
+    if (error instanceof TRPCError && error.code === "NOT_FOUND") {
       return { notFound: true, revalidate: siteConfig.revalidate } as const;
     }
     throw error;

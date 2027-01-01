@@ -76,6 +76,15 @@ async function cleanupDatabase() {
   // minimal to avoid SQLite lock contention against the running app process.
 }
 
+export async function cleanupTestUsers(...ids: string[]) {
+  const userId = { in: ids };
+  await withDbRetry(() => prisma.$transaction([
+    prisma.wing.deleteMany({ where: { userId } }),
+    prisma.spot.deleteMany({ where: { userId } }),
+    prisma.user.deleteMany({ where: { id: userId } }),
+  ]));
+}
+
 async function setupDatabase() {
   await createTestDatabase();
 

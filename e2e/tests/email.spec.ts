@@ -4,7 +4,7 @@ import { env } from "../../src/env/server.mjs";
 import { sendEmail } from "../../src/server/sendEmail";
 import { createContextInner } from "../../src/server/trpc/context";
 import { appRouter } from "../../src/server/trpc/router/_app";
-import { setupDatabase } from "../setup/setup";
+import { cleanupTestUsers, setupDatabase } from "../setup/setup";
 
 test("local email needs an explicit opt-in, including after a production build", async () => {
   const original = process.env;
@@ -33,10 +33,7 @@ test("local email needs an explicit opt-in, including after a production build",
 });
 
 test("spot and rating emails give the details and link to the saved entry", async ({ page }) => {
-  const { user, session, cleanup } = await setupDatabase();
-  const caller = appRouter.createCaller(
-    await createContextInner({ session: { user, expires: session.expires.toISOString() } })
-  );
+  const { user, session } = await setupDatabase();
   const original = process.env;
   const emails: URLSearchParams[] = [];
   const transport = mock.method(globalThis, "fetch", async (url: string) => {
@@ -45,6 +42,9 @@ test("spot and rating emails give the details and link to the saved entry", asyn
   });
 
   try {
+    const caller = appRouter.createCaller(
+      await createContextInner({ session: { user, expires: session.expires.toISOString() } })
+    );
     process.env = { ...original, NODE_ENV: "production", GITHUB_ACTIONS: "false", EMAILS_ENABLED: "true" };
     const name = "Jo's Wings & Grill";
     const address = "123 Main St, Denver, CO";
@@ -102,6 +102,6 @@ test("spot and rating emails give the details and link to the saved entry", asyn
   } finally {
     process.env = original;
     transport.mock.restore();
-    await cleanup();
+    await cleanupTestUsers(user.id);
   }
 });
