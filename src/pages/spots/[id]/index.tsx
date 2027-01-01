@@ -12,6 +12,7 @@ import { trpc } from "../../../utils/trpc";
 import Error from "next/error";
 import { Loading } from "../../../components/Loading";
 import Link from "next/link";
+import { EarlyVisit } from "@/components/EarlyVisit";
 import { Layout } from "../../../components/Layout";
 import { ImageDisplay } from "../../../components/ImageDisplay";
 import { Card } from "../../../components/Card";
@@ -56,6 +57,7 @@ const SpotDetail = ({ spotId }: { spotId: string }) => {
     : `Wings at ${name}${location ? ` in ${location}` : ""}`;
   return (
     <>
+      <EarlyVisit landing="spot" />
       <SpotSeo spot={spot} />
       <Layout>
         {guide && (

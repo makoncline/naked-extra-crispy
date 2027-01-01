@@ -1,9 +1,9 @@
-import { useSyncExternalStore } from "react";
 import type { InferGetStaticPropsType } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { CarouselJsonLd } from "next-seo";
 import { Map } from "lucide-react";
+import { EarlyVisit, useHydrated } from "@/components/EarlyVisit";
 import { Layout } from "@/components/Layout";
 import { NextSeo } from "@/components/Seo";
 import { ShareLink } from "@/components/ShareLink";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { env } from "@/env/client.mjs";
 import { cityGuides, denverRadiusMiles } from "@/lib/cityGuides";
 import { formatReviewers } from "@/lib/formatReviewers";
-import { guideVisitScript, trackVisit } from "@/lib/guideVisit";
+import { trackVisit } from "@/lib/guideVisit";
 import { siteConfig } from "@/siteConfig";
 import type { getCityGuideProps } from "@/server/cityGuide";
 
@@ -37,10 +37,7 @@ function reviewerCoverage(spots: GuideProps["spots"]) {
   return `Across the full guide, ${count} of ${spots.length} spots ${count === 1 ? "has" : "have"} more than one reviewer. `;
 }
 
-const subscribe = () => () => {};
-
 export function CityGuide({ guide, spots }: GuideProps) {
-  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const { city, state, area, path } = cityGuides[guide];
   const { spotCount, ratingCount } = counts(spots);
   const guideTitle = `Best wings in ${city}, ${state}${guide === "denver" ? ", and nearby cities" : ""}`;
@@ -53,8 +50,7 @@ export function CityGuide({ guide, spots }: GuideProps) {
 
   return (
     <>
-      {/* Only the server supplies the inline script. Client transitions skip it. */}
-      {!hydrated && <script suppressHydrationWarning>{guideVisitScript}</script>}
+      <EarlyVisit landing={guide} />
       <Layout wide>
         <NextSeo
           title={title}
@@ -71,15 +67,16 @@ export function CityGuide({ guide, spots }: GuideProps) {
           }}
         />
         <CarouselJsonLd urls={spots.map(({ id }) => `${env.NEXT_PUBLIC_BASE_URL}/spots/${id}`)} />
-        <GuideResults key={guide} guide={guide} spots={spots} guideTitle={guideTitle} hydrated={hydrated} />
+        <GuideResults key={guide} guide={guide} spots={spots} guideTitle={guideTitle} />
       </Layout>
     </>
   );
 }
 
-function GuideResults({ guide, spots, guideTitle, hydrated }: GuideProps & { guideTitle: string; hydrated: boolean }) {
+function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: string }) {
   const { city, area } = cityGuides[guide];
   const router = useRouter();
+  const hydrated = useHydrated();
   const pending = !hydrated || !router.isReady;
   const cityOnly = guide === "denver" && router.query.cityOnly === "1";
   const multipleRatings = router.query.multipleRatings === "1";

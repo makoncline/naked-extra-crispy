@@ -7,6 +7,7 @@ import { trpc } from "../utils/trpc";
 import Error from "next/error";
 import { Button } from "@/components/ui/button";
 import { Loading } from "../components/Loading";
+import { EarlyVisit } from "@/components/EarlyVisit";
 import { Layout } from "../components/Layout";
 import { NextSeo } from "../components/Seo";
 import { createServerSideHelpers } from "@trpc/react-query/server";
@@ -63,22 +64,25 @@ const Wings = () => {
     return <Loading />;
   }
   return (
-    <Layout>
-      <NextSeo
-        title={`Buffalo wing reviews and ratings | ${siteConfig.title}`}
-        description="Read Buffalo wing reviews from local diners, see their photos and compare scores out of 10. Sort by date or rating."
-        canonical={`${env.NEXT_PUBLIC_BASE_URL}/ratings`}
-      />
-      <h1>Wing ratings</h1>
-      <div className="h-4" />
-      <WingsDisplay
-        wings={data.pages.flatMap((page) => page.wings)}
-        directory={{ total, loading: isPlaceholderData || !!incomplete || (hasNextPage && !isError) }}
-      />
-      {(isError || (incomplete && !isFetching)) && (
-        <Button onClick={() => void refetch()}>Retry loading ratings</Button>
-      )}
-    </Layout>
+    <>
+      <EarlyVisit landing="ratings" />
+      <Layout>
+        <NextSeo
+          title={`Buffalo wing reviews and ratings | ${siteConfig.title}`}
+          description="Read Buffalo wing reviews from local diners, see their photos and compare scores out of 10. Sort by date or rating."
+          canonical={`${env.NEXT_PUBLIC_BASE_URL}/ratings`}
+        />
+        <h1>Wing ratings</h1>
+        <div className="h-4" />
+        <WingsDisplay
+          wings={data.pages.flatMap((page) => page.wings)}
+          directory={{ total, loading: isPlaceholderData || !!incomplete || (hasNextPage && !isError) }}
+        />
+        {(isError || (incomplete && !isFetching)) && (
+          <Button onClick={() => void refetch()}>Retry loading ratings</Button>
+        )}
+      </Layout>
+    </>
   );
 };
 
