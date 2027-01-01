@@ -95,6 +95,7 @@ export const publicRouter = router({
     const spots = await ctx.prisma.spot.findMany(defaultSpotListSelect);
     const wingStats = await ctx.prisma.wing.groupBy({
       by: ["spotId"],
+      _max: { createdAt: true },
       _avg: {
         rating: true,
       },
@@ -111,7 +112,8 @@ export const publicRouter = router({
       const numWings = stat?._count._all ?? 0;
       const rating =
         stat?._avg.rating != null ? limitToOneDecimal(stat._avg.rating) : 0;
-      return { ...spot, rating, numWings };
+      const lastRatingYear = stat?._max.createdAt?.getUTCFullYear() ?? null;
+      return { ...spot, rating, numWings, lastRatingYear };
     });
   }),
   getSpot: publicProcedure

@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { cityGuides } from "./cityGuides";
 
 const campaign = z.string().regex(/^[a-z0-9_-]{1,40}$/);
 export const visit = z.object({
   id: z.uuid(),
-  landing: z.enum(["denver", "home", "spot", "other"]),
+  landing: z.enum(["denver", "nyc", "home", "spot", "other"]),
   campaign,
 });
 export const visitEvent = visit.extend({
@@ -20,7 +21,8 @@ const storedVisit = visit.extend({
 });
 
 function landingPage(path: string) {
-  if (path === "/cities/co/denver") return "denver";
+  if (path === cityGuides.denver.path) return "denver";
+  if (path === cityGuides.nyc.path) return "nyc";
   if (path === "/") return "home";
   if (path.startsWith("/spots/")) return "spot";
   return "other";

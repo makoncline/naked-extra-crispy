@@ -1,6 +1,7 @@
 import type { NextPage } from "next";
 import { trpc } from "../utils/trpc";
-import React from "react";
+import { NextSeo } from "@/components/Seo";
+import { env } from "@/env/client.mjs";
 import { Layout } from "../components/Layout";
 import { Loading } from "../components/Loading";
 
@@ -16,6 +17,11 @@ const Map: NextPage = () => {
   const isLoading = status === "pending";
   return (
     <Layout wide>
+      <NextSeo
+        title={`Buffalo wing map | ${siteConfig.title}`}
+        description="Find local Buffalo wing spots on the map. Filter by city or score, compare nearby restaurants and get directions."
+        canonical={`${env.NEXT_PUBLIC_BASE_URL}/map`}
+      />
       <div className="page-width pt-4 pb-8 sm:pt-7">
         {isLoading ? <Loading /> : <SpotsDisplay spots={spots} startWithMap />}
       </div>

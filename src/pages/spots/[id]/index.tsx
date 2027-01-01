@@ -1,10 +1,12 @@
+import { cityGuideFor, cityGuides } from "@/lib/cityGuides";
 import { trackVisit } from "@/lib/guideVisit";
 import type {
   GetStaticPaths,
   GetStaticPropsContext,
   InferGetStaticPropsType,
 } from "next";
-import React from "react";
+import { Prisma } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 import { trpc } from "../../../utils/trpc";
 import Error from "next/error";
 import { Loading } from "../../../components/Loading";
@@ -13,20 +15,16 @@ import { Layout } from "../../../components/Layout";
 import { ImageDisplay } from "../../../components/ImageDisplay";
 import { Card } from "../../../components/Card";
 import { WingsDisplay } from "../../../components/WingsDisplay";
-import { LocalBusinessJsonLd } from "next-seo";
-import { toCloudinaryUrl } from "../../../lib/cloudinary";
+import { SpotSeo } from "@/components/SpotSeo";
 import { siteConfig } from "../../../siteConfig";
 import { prisma } from "../../../server/db/client";
 import { appRouter } from "../../../server/trpc/router/_app";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import { createContextInner } from "../../../server/trpc/context";
 import superjson from "superjson";
-import { env } from "../../../env/client.mjs";
 import { RatingDisplay } from "../../../components/RatingDisplay";
-import { NextSeo } from "../../../components/Seo";
 import { ArrowDown, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/formatDate";
 
 const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
   const { id: spotId } = props;
@@ -38,72 +36,14 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     return <Error statusCode={404} />;
   }
   const { name, wings } = spot;
-  const titlePartTwo = spot.place
-    ? `${spot.place.city}, ${spot.place.state}`
-    : siteConfig.title;
-  const title = `${name} - ${titlePartTwo}`;
-  const description = `Check out reviews and photos of wings from ${name}.`;
-  const url = `${env.NEXT_PUBLIC_BASE_URL}/spots/${spotId}`;
-  const geo = spot.place
-    ? {
-        latitude: spot.place.lat,
-        longitude: spot.place.lng,
-      }
-    : undefined;
+  const guide = cityGuideFor(spot);
   return (
     <>
-      <NextSeo
-        title={title}
-        description={description}
-        canonical={url}
-        openGraph={{
-          url,
-          title,
-          description,
-          images: [
-            {
-              url: spot.images[0]
-                ? toCloudinaryUrl(spot.images[0].key, 800)
-                : `${env.NEXT_PUBLIC_BASE_URL}/mainWing.webp`,
-              width: 800,
-              height: 800,
-              alt: `${name} wings`,
-            },
-          ],
-        }}
-      />
-      <LocalBusinessJsonLd
-        type="Restaurant"
-        name={name}
-        description={description}
-        url={url}
-        address={{
-          addressCountry: "US",
-          addressLocality: spot.place?.city,
-          addressRegion: spot.place?.state,
-        }}
-        {...(geo ? { geo } : {})}
-        image={spot.images.map((image) => toCloudinaryUrl(image.key, 800))}
-        aggregateRating={{
-          ratingValue: spot.rating,
-          ratingCount: spot.numWings,
-        }}
-        review={spot.wings.map((rating) => ({
-          author: rating.user.name ?? "Anonymous",
-          datePublished: formatDate(rating.createdAt),
-          reviewBody: rating.review,
-          reviewRating: {
-            bestRating: "10",
-            worstRating: "1",
-            ratingValue: rating.rating,
-          },
-        }))}
-        servesCuisine={["Chicken Wings", "Buffalo Wings"]}
-      />
-      <Layout title={title} description={description}>
-        {spot.city === "Denver" && spot.state === "CO" && (
-          <Link href="/cities/co/denver" className="mb-4 inline-block font-bold underline">
-            All Denver wing spots
+      <SpotSeo spot={spot} />
+      <Layout>
+        {guide && (
+          <Link href={cityGuides[guide].path} className="mb-4 inline-block font-bold underline">
+            All {cityGuides[guide].city} wing spots
           </Link>
         )}
         <h1>{spot.name}</h1>
@@ -161,8 +101,17 @@ export async function getStaticProps(
     ctx: await createContextInner({ session: null }),
     transformer: superjson,
   });
-  const spotId = context.params?.id as string;
-  await ssg.public.getSpot.prefetch({ spotId });
+  const spotId = context.params?.id;
+  if (!spotId) return { notFound: true } as const;
+  try {
+    await ssg.public.getSpot.fetch({ spotId });
+  } catch (error) {
+    const cause = error instanceof TRPCError ? error.cause : error;
+    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2025") {
+      return { notFound: true, revalidate: siteConfig.revalidate } as const;
+    }
+    throw error;
+  }
   return {
     props: {
       trpcState: ssg.dehydrate(),

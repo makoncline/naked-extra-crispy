@@ -1,4 +1,3 @@
-import React from "react";
 import { trpc } from "../utils/trpc";
 import Error from "next/error";
 import { Loading } from "../components/Loading";
@@ -20,27 +19,17 @@ const Wings = () => {
   if (!wings) {
     return <Error statusCode={404} />;
   }
-  const title = `Buffalo wing reviews`;
-  const description = `View all buffalo wing reviews`;
-  const url = `${env.NEXT_PUBLIC_BASE_URL}/ratings`;
   return (
-    <>
+    <Layout>
       <NextSeo
-        title={title}
-        description={description}
-        canonical={url}
-        openGraph={{
-          url,
-          title,
-          description,
-        }}
+        title={`Buffalo wing reviews and ratings | ${siteConfig.title}`}
+        description="Read Buffalo wing reviews from local diners, see their photos and compare scores out of 10. Sort by date or rating."
+        canonical={`${env.NEXT_PUBLIC_BASE_URL}/ratings`}
       />
-      <Layout>
-        <h1>Wing ratings</h1>
-        <div className="h-4" />
-        <WingsDisplay wings={wings} showSpotName={true} />
-      </Layout>
-    </>
+      <h1>Wing ratings</h1>
+      <div className="h-4" />
+      <WingsDisplay wings={wings} showSpotName={true} />
+    </Layout>
   );
 };
 

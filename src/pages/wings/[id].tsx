@@ -3,7 +3,8 @@ import type {
   GetStaticPropsContext,
   InferGetStaticPropsType,
 } from "next";
-import React from "react";
+import { Prisma } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 import { trpc } from "../../utils/trpc";
 import Error from "next/error";
 import { Loading } from "../../components/Loading";
@@ -12,8 +13,7 @@ import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { Layout } from "../../components/Layout";
 import { WingDisplay } from "../../components/WingDisplay";
-import { ArticleJsonLd } from "next-seo";
-import { toCloudinaryUrl } from "../../lib/cloudinary";
+import { toCloudinaryOgUrl } from "@/lib/cloudinary";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import { appRouter } from "../../server/trpc/router/_app";
 import { createContextInner } from "../../server/trpc/context";
@@ -23,6 +23,13 @@ import { env } from "../../env/client.mjs";
 import { siteConfig } from "../../siteConfig";
 import { NextSeo } from "../../components/Seo";
 import { Button } from "@/components/ui/button";
+
+function reviewExcerpt(review: string) {
+  const text = review.replace(/\s+/g, " ");
+  if (text.length <= 160) return text;
+  const end = text.lastIndexOf(" ", 159);
+  return text.slice(0, end > 0 ? end : 159) + "…";
+}
 
 const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
   const { id: wingId } = props;
@@ -55,49 +62,26 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     }
   };
   const { spot } = wing;
-  const title = `${wing.spot.name} wing review - ${wing.rating}/10`;
-  const description = `${wing.review}`;
-  const url = `${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}`;
+  const photo = wing.images.find((image) => image.type === "main") ?? wing.images[0];
+  const description = reviewExcerpt(
+    wing.review.trim() ||
+      `A diner gave the Buffalo wings at ${spot.name} in ${spot.city}, ${spot.state} a score of ${wing.rating}/10.`
+  );
   return (
     <>
       <NextSeo
-        title={title}
+        title={`${spot.name} wing review – ${wing.rating}/10 | ${siteConfig.title}`}
         description={description}
-        canonical={url}
+        canonical={`${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}`}
         openGraph={{
-          url,
-          title,
-          description,
-          images: [
-            {
-              url: wing.images[0]
-                ? toCloudinaryUrl(wing.images[0].key, 800)
-                : `${env.NEXT_PUBLIC_BASE_URL}/mainWing.webp`,
-              width: 800,
-              height: 800,
-              alt: `${spot.name} wings`,
-            },
-          ],
+          images: photo ? [{
+            url: toCloudinaryOgUrl(photo.key),
+            width: 1200,
+            height: 630,
+            type: "image/jpeg",
+            alt: `Wings at ${spot.name}`,
+          }] : undefined,
         }}
-      />
-      <ArticleJsonLd
-        url={url}
-        headline={title}
-        image={wing.images.map((image) => {
-          return toCloudinaryUrl(image.key, 800);
-        })}
-        datePublished={wing.createdAt.toISOString()}
-        author={[
-          {
-            name: wing.user.name ?? "Anonymous",
-          },
-        ]}
-        publisher={{
-          name: "Makon Cline",
-          logo: env.NEXT_PUBLIC_BASE_URL + "/drumWing.webp",
-        }}
-        description={description}
-        isAccessibleForFree={true}
       />
       <Layout>
         <h1 className="mb-2">{spot.name}</h1>
@@ -134,8 +118,17 @@ export async function getStaticProps(
     ctx: await createContextInner({ session: null }),
     transformer: superjson,
   });
-  const wingId = context.params?.id as string;
-  await ssg.public.getWing.prefetch({ wingId });
+  const wingId = context.params?.id;
+  if (!wingId) return { notFound: true } as const;
+  try {
+    await ssg.public.getWing.fetch({ wingId });
+  } catch (error) {
+    const cause = error instanceof TRPCError ? error.cause : error;
+    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2025") {
+      return { notFound: true, revalidate: siteConfig.revalidate } as const;
+    }
+    throw error;
+  }
   return {
     props: {
       trpcState: ssg.dehydrate(),

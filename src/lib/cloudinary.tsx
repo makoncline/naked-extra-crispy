@@ -17,8 +17,19 @@ export const toCloudinaryUrl = (imageId: string, size: number) =>
         height: size * 2,
         aspectRatio: "1:1",
       },
-      quality: 100,
-      format: "webp",
+      quality: "auto",
+      format: "auto",
+    },
+  });
+
+export const toCloudinaryOgUrl = (imageId: string) =>
+  buildUrl(imageId, {
+    ...baseOptions,
+    transformations: {
+      resize: { type: "fill", width: 1200, height: 630 },
+      gravity: "auto",
+      quality: "auto",
+      format: "jpg",
     },
   });
 
