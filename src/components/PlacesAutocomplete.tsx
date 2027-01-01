@@ -1,7 +1,5 @@
 import usePlacesAutocomplete from "use-places-autocomplete";
-import { getPlaceGeoDataById } from "../lib/getPlaceDataById";
 import React from "react";
-import { OnSelectPlaceData } from "./AddSpotForm";
 import { Label } from "@/components/ui/label";
 import {
   Combobox,
@@ -12,13 +10,19 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 
+type Prediction = google.maps.places.AutocompletePrediction;
+
 export const PlacesAutocomplete = ({
   onSelectPlace,
+  disabled,
 }: {
-  onSelectPlace: (placeData: OnSelectPlaceData) => void;
+  onSelectPlace: (prediction: Prediction | null) => void;
+  disabled: boolean;
 }) => {
+  const [selected, setSelected] = React.useState<Prediction | null>(null);
   const {
-    suggestions: { data },
+    value,
+    suggestions: { data, loading, status },
     setValue,
     clearSuggestions,
   } = usePlacesAutocomplete({
@@ -28,33 +32,42 @@ export const PlacesAutocomplete = ({
     debounce: 300,
   });
 
-  const handleSelect = async (
-    suggestion: google.maps.places.AutocompletePrediction | null | undefined
-  ) => {
-    if (!suggestion) {
-      onSelectPlace(null);
-    } else {
-      const {
-        structured_formatting: { main_text: placeName },
-        place_id: placeId,
-      } = suggestion;
-      const geoData = await getPlaceGeoDataById(placeId);
-      onSelectPlace({
-        placeName,
-        ...geoData,
-      });
-    }
-    clearSuggestions();
+  const select = (prediction: Prediction | null) => {
+    setSelected(prediction);
+    onSelectPlace(prediction);
   };
+
+  let emptyMessage: React.ReactNode = "No matching places found.";
+  if (!value) {
+    emptyMessage = "Type a spot name.";
+  } else if (loading || !status) {
+    emptyMessage = "Searching…";
+  } else if (status !== "OK" && status !== "ZERO_RESULTS") {
+    emptyMessage = <span role="alert">Could not search for places. Please try again.</span>;
+  }
 
   return (
     <div className="grid gap-2">
       <Label htmlFor="places-autocomplete">Search for a spot!</Label>
-      <Combobox<google.maps.places.AutocompletePrediction>
-        items={data}
-        onInputValueChange={(inputValue) => setValue(inputValue || "")}
-        onValueChange={(suggestion) => {
-          void handleSelect(suggestion);
+      <Combobox<Prediction>
+        disabled={disabled}
+        items={value ? data : []}
+        value={selected}
+        inputValue={value}
+        onInputValueChange={(input, details) => {
+          if (details.reason === "input-clear" || details.reason === "none") {
+            details.cancel();
+            return;
+          }
+          if (details.reason === "input-change") {
+            select(null);
+            clearSuggestions();
+            setValue(input);
+          }
+        }}
+        onValueChange={(prediction) => {
+          select(prediction);
+          setValue(prediction?.description ?? "", false);
         }}
         itemToStringLabel={(item) => item.description}
         itemToStringValue={(item) => item.place_id}
@@ -63,6 +76,7 @@ export const PlacesAutocomplete = ({
       >
         <ComboboxInput
           id="places-autocomplete"
+          disabled={disabled}
           className="w-full"
           placeholder="Search for a spot!"
           type="search"
@@ -75,10 +89,10 @@ export const PlacesAutocomplete = ({
         />
         <ComboboxContent>
           <ComboboxEmpty className="px-3 py-2 text-sm text-muted-foreground">
-            No matching places found.
+            {emptyMessage}
           </ComboboxEmpty>
           <ComboboxList>
-            {(item: google.maps.places.AutocompletePrediction) => (
+            {(item: Prediction) => (
               <ComboboxItem key={item.place_id} value={item}>
                 <div className="grid">
                   <strong>{item.structured_formatting.main_text}</strong>

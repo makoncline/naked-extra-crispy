@@ -1,3 +1,5 @@
+import { useCallback, useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { ContributionSignIn } from "@/components/ContributionSignIn";
 import { AddSpotForm } from "../../components/AddSpotForm";
@@ -16,6 +18,8 @@ const AddSpot = () => (
 
 const AddSpotContent = () => {
   const router = useRouter();
+  const [mapsFailed, setMapsFailed] = useState(false);
+  const handleMapsError = useCallback(() => setMapsFailed(true), []);
   const { data: session, status } = useSession();
   if (status === "loading") {
     return <Loading />;
@@ -29,15 +33,22 @@ const AddSpotContent = () => {
     );
   }
   return (
-    <GoogleMapsApiProvider>
-      <Layout>
-        <h1 className="text-3xl font-black">Add Spot</h1>
-        <div className="h-4" />
-        <AddSpotForm
-          onSuccess={(spotId) => void router.push(`/spots/${spotId}`)}
-        />
-      </Layout>
-    </GoogleMapsApiProvider>
+    <Layout>
+      <h1 className="text-3xl font-black">Add Spot</h1>
+      <div className="h-4" />
+      {mapsFailed ? (
+        <p role="alert">
+          Place search is unavailable.{" "}
+          <Link className="underline" href="/spots">Back to spots</Link>
+        </p>
+      ) : (
+        <GoogleMapsApiProvider onError={handleMapsError}>
+          <AddSpotForm
+            onSuccess={(spotId) => void router.push(`/spots/${spotId}`)}
+          />
+        </GoogleMapsApiProvider>
+      )}
+    </Layout>
   );
 };
 
