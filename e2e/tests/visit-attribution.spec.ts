@@ -32,6 +32,7 @@ test("only coarse landings, source buckets and safe campaign tags leave the page
     ["/wings/test-wing", "wing", "gemini.google.com", "ai"],
     ["/map", "map", "google.com.example.org", "referral"],
     ["/", "home", "notreddit.com", "referral"],
+    ["/", "home", "accounts.google.com", "direct"],
     ["/", "home", "", "direct"],
   ] as const;
   for (const [index, [route, landing, host, source]] of cases.entries()) {

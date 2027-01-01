@@ -46,9 +46,13 @@ async function openPage(page: Page, path: string, mode: "native" | "cancel" | "c
 test("native sharing sends only the rated spot title and tagged link", async ({ page, baseURL }) => {
   const { calls, events, finish } = await openPage(page, spot, "native");
   const share = page.waitForResponse("**/api/visits");
-  await page.getByRole("button", { name: "Share spot" }).click();
+  const button = page.getByRole("button", { name: "Share spot" });
+  await button.click();
+  await expect(button).toBeDisabled();
+  await button.evaluate((element: HTMLButtonElement) => element.click());
   expect(events).toEqual([]);
   await finish();
+  await expect(button).toBeEnabled();
   const response = await share;
   expect(response.status()).toBe(204);
   expect(response.request().postDataJSON()).toMatchObject({ campaign: "original", event: "share" });

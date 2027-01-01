@@ -1,4 +1,4 @@
-import { trackVisit, type GuideVisit } from "@/lib/guideVisit";
+import { trackVisit, whenPageVisible, type GuideVisit } from "@/lib/guideVisit";
 import { trpc } from "../utils/trpc";
 import { useForm, useWatch, SubmitHandler } from "react-hook-form";
 import React from "react";
@@ -32,7 +32,10 @@ export const AddWingForm = ({
 }) => {
   const formVisit = React.useRef<GuideVisit | undefined>(undefined);
   React.useEffect(() => {
-    formVisit.current = trackVisit("formView");
+    formVisit.current = undefined;
+    return whenPageVisible(() => {
+      formVisit.current = trackVisit("formView");
+    });
   }, [spotId]);
   const [isMainUploading, setIsMainUploading] = React.useState(false);
   const [isDrumUploading, setIsDrumUploading] = React.useState(false);

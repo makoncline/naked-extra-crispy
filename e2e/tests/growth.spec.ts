@@ -1,8 +1,52 @@
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { createTestSession } from "../setup/setup";
 import { siteConfig } from "../../src/siteConfig";
 
 test.use({ userAgent: devices["Pixel 5"].userAgent });
+
+async function openHiddenRating(page: Page) {
+  await page.addInitScript(() => {
+    if (location.pathname.endsWith("/addWing")) {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    }
+  });
+  await page.goto("/spots/cherry-creek-grill/addWing", { waitUntil: "networkidle" });
+}
+
+async function showRating(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+test("a hidden rating waits for visibility before starting Google sign-in", async ({ page }) => {
+  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
+  const events: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/visits") events.push(request.postDataJSON().event);
+    if (path === "/api/auth/signin/google") events.push("signIn");
+  });
+  await openHiddenRating(page);
+  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+  expect(events).toEqual([]);
+  await showRating(page);
+  await page.waitForURL("https://accounts.google.com/**");
+  expect(events).toEqual(["ratingStart", "signIn"]);
+});
+
+test("blocked visit storage does not block Google sign-in", async ({ page }) => {
+  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "sessionStorage", {
+      get() { throw new DOMException("Storage is blocked", "SecurityError"); },
+    });
+  });
+  await page.goto("/spots/cherry-creek-grill/addWing");
+  await page.waitForURL("https://accounts.google.com/**");
+});
 
 test("the homepage HTML includes the Search Console verification tag", async ({ request }) => {
   const home = await request.get("/");
@@ -45,12 +89,22 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   await page.getByRole("link", { name: "Add rating" }).click();
   await page.waitForURL("https://accounts.google.com/**");
   await signIn(campaign);
-  await page.goto("/spots/cherry-creek-grill/addWing");
-  await page.getByRole("button", { name: "Rate 8 out of 10" }).click();
+  await openHiddenRating(page);
+  const rating = page.getByRole("button", { name: "Rate 8 out of 10" });
+  await expect(rating).toBeVisible();
+  const visit = await page.evaluate(() => JSON.parse(sessionStorage.getItem("guide-visit")!));
+  expect(visit.sent).not.toContain("formView");
+  const formView = page.waitForResponse("**/api/visits");
+  await showRating(page);
+  expect((await formView).request().postDataJSON()).toMatchObject({ id: visit.id, event: "formView" });
+  await page.clock.setFixedTime(new Date(Date.now() + 31 * 60_000));
+  await rating.click();
+  const photo = page.waitForResponse("**/api/visits");
   await page.locator("input#main").setInputFiles("public/mainWing.webp");
   await page.getByRole("button", { name: "Looks Good!" }).click();
   await expect(page.locator('input[name="mainImageId"]')).toHaveValue("mock-main-image-id");
-  await page.clock.setFixedTime(new Date(Date.now() + 31 * 60_000));
+  expect((await photo).request().postDataJSON()).toMatchObject({ id: visit.id, event: "photo" });
+  await page.clock.setFixedTime(new Date(Date.now() + 62 * 60_000));
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page).toHaveURL(/\/spots\/cherry-creek-grill$/);
   expect((await page.request.get("/growth")).status()).toBe(404);

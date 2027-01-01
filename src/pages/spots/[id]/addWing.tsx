@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { trackVisit } from "@/lib/guideVisit";
+import { useEffect, useRef } from "react";
+import { trackVisit, whenPageVisible } from "@/lib/guideVisit";
 import { NextPage, GetServerSidePropsContext } from "next";
 import { useSession, signIn } from "next-auth/react";
 import { useRouter } from "next/router";
@@ -22,11 +22,15 @@ const SignedInAddWing = ({ spotId }: { spotId: string }) => {
   const { data: session, status } = useSession();
   const isLoading = status === "loading" || !spot;
   const userId = session?.user?.id;
+  const signInSpot = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (isLoading || userId) return;
-    trackVisit("ratingStart");
-    void signIn("google");
-  }, [isLoading, userId]);
+    if (isLoading || userId || signInSpot.current === spotId) return;
+    return whenPageVisible(() => {
+      signInSpot.current = spotId;
+      trackVisit("ratingStart");
+      void signIn("google");
+    });
+  }, [isLoading, userId, spotId]);
   if (isLoading || !userId) return <Loading />;
   return (
     <Layout>

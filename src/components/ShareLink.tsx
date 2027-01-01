@@ -6,6 +6,7 @@ import { trackVisit } from "@/lib/guideVisit";
 type ShareLinkProps = { kind: "guide" | "spot"; title: string };
 
 export function ShareLink({ kind, title }: ShareLinkProps) {
+  const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manualUrl, setManualUrl] = useState("");
 
@@ -24,12 +25,15 @@ export function ShareLink({ kind, title }: ShareLinkProps) {
 
     try {
       if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
+        setSharing(true);
         await navigator.share(data);
         trackVisit("share");
         return;
       }
     } catch (error) {
-      if ((error as Error | null)?.name === "AbortError") return;
+      if (error instanceof Error && (error.name === "AbortError" || error.name === "InvalidStateError")) return;
+    } finally {
+      setSharing(false);
     }
 
     try {
@@ -44,11 +48,11 @@ export function ShareLink({ kind, title }: ShareLinkProps) {
   return (
     <div className="relative grid min-w-0">
       {kind === "guide" ? (
-        <button type="button" className="punch" onClick={share}>
+        <button type="button" className="punch" disabled={sharing} onClick={share}>
           <Share2 aria-hidden="true" /> Share guide
         </button>
       ) : (
-        <Button type="button" variant="outline" size="lg" onClick={share}>
+        <Button type="button" variant="outline" size="lg" disabled={sharing} onClick={share}>
           <Share2 aria-hidden="true" /> Share spot
         </Button>
       )}

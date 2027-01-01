@@ -44,6 +44,7 @@ function visitSource(): GuideVisit["source"] {
     const host = url.hostname.replace(/\.$/, "");
     const matches = (...domains: string[]) =>
       domains.some((domain) => host === domain || host.endsWith("." + domain));
+    if (host === "accounts.google.com") return "direct";
     if (matches("chatgpt.com", "chat.openai.com", "perplexity.ai", "claude.ai", "gemini.google.com", "copilot.microsoft.com")) return "ai";
     if (matches("google.com", "google.co.uk", "google.ca", "google.com.au", "google.de", "google.fr", "google.co.jp")) return "google";
     if (matches("bing.com")) return "bing";
@@ -58,6 +59,22 @@ function visitSource(): GuideVisit["source"] {
   }
 }
 
+export function whenPageVisible(callback: () => void) {
+  if (document.visibilityState === "visible") {
+    callback();
+    return;
+  }
+
+  const pathname = window.location.pathname;
+  const onVisible = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", onVisible);
+    if (window.location.pathname === pathname) callback();
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  return () => document.removeEventListener("visibilitychange", onVisible);
+}
+
 let lastPath: string | undefined;
 
 export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisit | undefined {
@@ -68,12 +85,7 @@ export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisi
     if (!page && !rating) return;
     if (rating && event === "visit" && !formVisit) return;
     if (document.visibilityState !== "visible") {
-      const onVisible = () => {
-        if (document.visibilityState !== "visible") return;
-        document.removeEventListener("visibilitychange", onVisible);
-        if (window.location.pathname === pathname) trackVisit(event, formVisit);
-      };
-      document.addEventListener("visibilitychange", onVisible);
+      whenPageVisible(() => trackVisit(event, formVisit));
       return;
     }
 
