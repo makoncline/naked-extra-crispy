@@ -366,6 +366,16 @@
   gap: .45rem;
 }
 
+@font-face {
+  font-family: "Archivo Review Fallback";
+  src: local("Arial"), local("Roboto"), local("Liberation Sans");
+  size-adjust: 96%;
+}
+
+.spot-info blockquote {
+  font-family: "Archivo Variable", "Archivo Review Fallback", Arial, sans-serif;
+}
+
 .spot-info h3 {
   width: 100%;
   font: 400 clamp(1.5rem,2vw,1.9rem)/1.18 var(--display);

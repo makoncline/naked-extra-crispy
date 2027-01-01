@@ -5,6 +5,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@font-face {
+  font-family: "Anton Fallback";
+  src: local("Arial"), local("Roboto"), local("Liberation Sans");
+  size-adjust: 70%;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -51,7 +57,7 @@
   --hot: #ff571c;
   --gold: #ffcc19;
   --paper: #fff3d6;
-  --display: "Anton", Impact, sans-serif;
+  --display: "Anton", "Anton Fallback", Impact, sans-serif;
   --radius: 0.5rem;
   --background: var(--paper);
   --foreground: var(--ink);
