@@ -190,23 +190,43 @@ test("only admins see all-time account counts, with no private records in HTML o
   await page.goto("/growth");
   const { buildId, props } = JSON.parse(await page.locator("#__NEXT_DATA__").innerText());
   const baseline = props.pageProps.allTimeAccounts;
+  expect(baseline.googleLinked, "Use the seeded test database without extra Google accounts").toBe(0);
   const summary = page.getByRole("region", { name: /Google-linked accounts · All time/i });
   await expect(summary.getByText(/without a Google link/)).toHaveCount(baseline.unlinked ? 1 : 0);
 
   const db = new PrismaClient({ adapter: new PrismaLibSql({ url: "file:./test.db" }) });
   const marker = crypto.randomUUID();
-  const owner = `owner-${marker}`;
+  const years = summary.getByText("Estimated year of account creation", { exact: true });
+  function linkedUser(year: number) {
+    const prefix = "c" + Date.UTC(year, 0, 1).toString(36);
+    const cuid = () => prefix + crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+    const id = cuid();
+    return {
+      id,
+      accounts: { create: {
+        id: cuid(), type: "oauth", provider: "google", providerAccountId: `google-${marker}-${id}`,
+      } },
+    };
+  }
+  const inactive = Array.from({ length: 8 }, () => linkedUser(2024));
+  inactive.push({ ...linkedUser(2024), id: `unknown-${marker}` });
+  const owner = linkedUser(2025);
+  const linked = [...inactive, owner];
+  const userIds = linked.map(user => user.id);
   const reviewer = `reviewer-${marker}`;
   const spot = `spot-${marker}`;
   try {
+    await db.$transaction(inactive.map(data => db.user.create({ data })));
+    await page.reload();
+    await years.click();
+    await expect(summary.getByText(/Unknown year for 1 of 9 accounts/)).toBeVisible();
+    await expect(summary.locator("table")).toHaveCount(0);
+
     await db.spot.create({
       data: {
         id: spot, name: `Place ${marker}`, city: "Denver", state: "CO",
         user: { create: {
-          id: owner, name: `Owner ${marker}`, email: `${marker}@example.com`,
-          accounts: { create: {
-            id: `account-${marker}`, type: "oauth", provider: "google", providerAccountId: `google-${marker}`,
-          } },
+          ...owner, name: `Owner ${marker}`, email: `${marker}@example.com`,
         } },
         wings: { create: {
           id: `wing-${marker}`, review: `Review ${marker}`, rating: 7,
@@ -223,15 +243,21 @@ test("only admins see all-time account counts, with no private records in HTML o
       expect((await request.get(path, { headers: { cookie } })).status()).toBe(404);
     }
     const expected = {
-      googleLinked: baseline.googleLinked + 1, rated: baseline.rated,
-      spotOnly: baseline.spotOnly + 1, neither: baseline.neither,
+      googleLinked: baseline.googleLinked + linked.length, rated: baseline.rated,
+      spotOnly: baseline.spotOnly + 1, neither: baseline.neither + inactive.length,
       unlinked: baseline.unlinked + 1, unlinkedRated: baseline.unlinkedRated + 1,
     };
     const html = await page.reload();
-    expect(await html!.text()).not.toContain(marker);
     const data = await page.request.get(dataPath);
-    expect(await data.text()).not.toContain(marker);
-    expect((await data.json()).pageProps.allTimeAccounts).toEqual(expected);
+    for (const body of [await html!.text(), await data.text()]) {
+      for (const value of [marker, ...userIds, ...linked.map(user => user.accounts.create.id)]) {
+        expect(body).not.toContain(value);
+      }
+    }
+    const { pageProps } = await data.json();
+    expect(pageProps.allTimeAccounts).toEqual(expected);
+    const initial = JSON.parse(await page.locator("#__NEXT_DATA__").innerText());
+    expect(pageProps.accountYears).toEqual(initial.props.pageProps.accountYears);
     for (const days of [7, 28]) {
       if (days === 28) await page.getByRole("link", { name: "Last 28 days" }).click();
       await expect(page.getByRole("link", { name: `Last ${days} days` })).toHaveAttribute("aria-current", "page");
@@ -242,7 +268,15 @@ test("only admins see all-time account counts, with no private records in HTML o
       await expect(summary).toContainText(
         `Accounts without a Google link · ${expected.unlinked} total · ${expected.unlinkedRated} with ratings`
       );
+      await years.click();
+      const table = summary.getByRole("table");
+      await expect(table).toBeVisible();
+      const cells = (name: RegExp) => table.getByRole("row", { name }).getByRole("cell");
+      await expect(cells(/^2024 /)).toHaveText(["8", "0", "0", "8"]);
+      await expect(cells(/^2025 /)).toHaveText(["1", "0", "1", "0"]);
+      await expect(cells(/^Unknown /)).toHaveText(["1", "0", "0", "1"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await years.click();
     }
     await page.getByText("How to read the counts").click();
     await expect(page.getByText(/Deleted ratings do not count/)).toBeVisible();
@@ -250,9 +284,9 @@ test("only admins see all-time account counts, with no private records in HTML o
     await db.$transaction([
       db.wing.deleteMany({ where: { spotId: spot } }),
       db.spot.deleteMany({ where: { id: spot } }),
-      db.account.deleteMany({ where: { userId: owner } }),
+      db.account.deleteMany({ where: { userId: { in: userIds } } }),
       db.session.deleteMany({ where: { OR: [{ userId: reviewer }, { sessionToken: adminToken }] } }),
-      db.user.deleteMany({ where: { id: { in: [owner, reviewer] } } }),
+      db.user.deleteMany({ where: { id: { in: [...userIds, reviewer] } } }),
     ]);
     await db.$disconnect();
   }

@@ -85,8 +85,9 @@ function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?
 }
 
 export default function Growth({
-  days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers, allTimeAccounts,
+  days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers, allTimeAccounts, accountYears,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  const unknown = accountYears.find(row => row.year === null)?.googleLinked ?? 0;
   return (
     <Layout>
       <NextSeo title="Guide activity" noindex />
@@ -142,6 +143,43 @@ export default function Growth({
             </div>
           ))}
         </dl>
+        {allTimeAccounts.googleLinked > 0 && (
+          <details className="max-w-prose space-y-2">
+            <summary className="cursor-pointer py-2 font-bold">Estimated year of account creation</summary>
+            <p>We estimate the UTC year from the timestamps in the user ID and the first Google link ID. Unknown means the timestamps are missing, invalid or inconsistent with each other or with account activity.</p>
+            {unknown * 10 <= allTimeAccounts.googleLinked ? (
+              <>
+                <table className="w-full text-right text-xs tabular-nums sm:text-sm">
+                  <caption className="sr-only">Google-linked accounts by estimated year of creation</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="text-left">Year</th>
+                      <th scope="col">Total</th>
+                      <th scope="col">With ratings</th>
+                      <th scope="col">Spot only</th>
+                      <th scope="col">Neither</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accountYears.map(row => (
+                      <tr key={row.year ?? "unknown"} className="border-t">
+                        <th scope="row" className="py-1 text-left">{row.year ?? "Unknown"}</th>
+                        <td>{row.googleLinked}</td>
+                        <td>{row.rated}</td>
+                        <td>{row.spotOnly}</td>
+                        <td>{row.neither}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p>2022 starts in October. The current year is partial. Counts include spots and ratings added in later years. Older accounts had more time to contribute.</p>
+              </>
+            ) : (
+              <p>Unknown year for {unknown} of {allTimeAccounts.googleLinked} accounts. Too few accounts have a reliable year to show the table.</p>
+            )}
+            <p>We cannot tell why someone signed in or whether they deleted a rating.</p>
+          </details>
+        )}
         {allTimeAccounts.unlinked > 0 && (
           <p>Accounts without a Google link · {allTimeAccounts.unlinked} total · {allTimeAccounts.unlinkedRated} with ratings</p>
         )}
@@ -155,7 +193,7 @@ export default function Growth({
           <p>Engaged means someone chose a spot, guide, review or map, or took another action after landing. Google Maps and directions show intent only.</p>
           <p>Shares count successful handoffs to a share app or link copies. We cannot tell how many people received a link. Visits tagged <code>share-guide</code> or <code>share-spot</code> count separately.</p>
           <p>Started includes visits that stopped at sign-in. The form requires sign-in. We count first-time reviewers by each non-admin account’s earliest remaining rating across the site.</p>
-          <p>All-time counts include each existing non-admin account once. We do not know when accounts were created, so the 7-day and 28-day filters apply only to visits and first-time reviewers.</p>
+          <p>All-time counts include each existing non-admin account once. We estimate creation years only for Google-linked accounts. The 7-day and 28-day filters apply only to visits and first-time reviewers.</p>
           <p>Deleted ratings do not count. <strong>With ratings</strong> includes accounts that also added a spot. <strong>Spot only</strong> means the account added a spot and has no remaining ratings.</p>
         </div>
       </details>
