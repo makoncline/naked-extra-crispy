@@ -13,6 +13,37 @@ const closed: Correction = {
   venue: { closed: true, note: "This location has closed." },
 };
 
+// Verified 2027-01-01. Google kept these place IDs after the moves.
+const stout = {
+  oldSpotId: "clcy2781w0001l808532e5h27",
+  place: {
+    id: "ChIJJ91wx65ZwokRnjW2e69Imic",
+    name: "Stout NYC",
+    city: "Manhattan",
+    state: "NY",
+    address: "215 W 35th St, New York, NY 10001, USA",
+    lat: 40.752069,
+    lng: -73.9907953,
+  },
+};
+
+const trionas = {
+  oldSpotId: "clmzktcmy0000mj088zlw2s5j",
+  place: {
+    id: "ChIJu1ihgZ9ZwokRPvmn_Z9U84Q",
+    name: "Triona's On Third",
+    city: "Manhattan",
+    state: "NY",
+    address: "190 3rd Ave, New York, NY 10003, USA",
+    lat: 40.7354827,
+    lng: -73.985978,
+  },
+};
+
+export function relocatedVenue(placeId: string) {
+  return [stout, trionas].find(move => move.place.id === placeId && isClosedSpot(move.oldSpotId));
+}
+
 // Verified 2027-01-01.
 const corrections: Record<string, Correction> = {
   // Park Burger - RiNo. Spitz now occupies 2615 Walnut. https://spitz-restaurant.com/locations
@@ -67,14 +98,14 @@ const corrections: Record<string, Correction> = {
   // EBBS Brewing Co. (182 N 8th St, Brooklyn) https://ny.eater.com/venue/100479/ebbs-brewing-co
   clc5jezhc0000l7085epvbzi4: closed,
   // Stout NYC https://www.stoutnyc.com/location/stout-nyc-penn-station/
-  clcy2781w0001l808532e5h27: {
+  [stout.oldSpotId]: {
     venue: {
       closed: true,
       note: "Stout NYC moved to 215 W 35th St. These ratings are for the former location at 133 W 33rd St.",
     },
   },
   // Triona's https://easttrionasnyc.com/
-  clmzktcmy0000mj088zlw2s5j: {
+  [trionas.oldSpotId]: {
     venue: {
       closed: true,
       note: "Triona's moved to 190 Third Ave. These ratings are for the former location at 192 Third Ave.",

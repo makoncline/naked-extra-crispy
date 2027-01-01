@@ -5,7 +5,10 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { sendEmail } from "../../sendEmail";
-import { isClosedSpot } from "../../venueDetails";
+import { Prisma } from "@prisma/client";
+import getDistance from "geolib/es/getDistance";
+import { setTimeout as delay } from "node:timers/promises";
+import { isClosedSpot, relocatedVenue } from "../../venueDetails";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
 
 export const authRouter = router({
@@ -15,61 +18,72 @@ export const authRouter = router({
   createSpot: protectedProcedure
     .input(addSpotInputSchema)
     .mutation(async ({ input, ctx }) => {
-      const { placeId, lat, lng, name, city, state, address } = input;
-      try {
-        const spot = await ctx.prisma.spot.create({
-          data: {
-            userId: ctx.session.user.id,
-            name: input.name.trim(),
-            city: input.city.trim(),
-            state,
-            place: {
-              create: {
-                id: placeId,
-                lat,
-                lng,
-                name,
-                city,
-                state,
-                address,
-              },
-            },
-          },
-          select: {
-            id: true,
-            user: true,
-            name: true,
-            state: true,
-            city: true,
-          },
-        });
-        void sendEmail({ spot, user: spot.user, address });
-        return { id: spot.id };
-      } catch (e: any) {
-        const genericError = new Error(
-          "Oops! Something went wrong. Please try again later."
-        );
-        if (e.code === "P2002") {
-          // if the sport already exists, find the existing spot and return it
-          const spotAlreadyExists = await ctx.prisma.spot
-            .findFirstOrThrow({
-              where: {
-                place: {
-                  id: placeId,
-                },
-              },
-              select: {
-                id: true,
-              },
-            })
-            .catch((e) => {
-              throw genericError;
-            });
-          return spotAlreadyExists;
-        } else {
-          throw genericError;
+      const { placeId, ...details } = input;
+      if (!placeId || placeId !== placeId.trim() || placeId.startsWith("archived:")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid place ID." });
+      }
+
+      const move = relocatedVenue(placeId);
+      const place = move?.place ?? { id: placeId, ...details };
+      if (move && (
+        details.name !== place.name ||
+        details.city !== place.city ||
+        details.state !== place.state ||
+        details.address !== place.address ||
+        getDistance(details, place) > 25
+      )) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Select the current location." });
+      }
+
+      const create = (db: Prisma.TransactionClient) => db.spot.create({
+        data: {
+          userId: ctx.session.user.id,
+          name: place.name.trim(),
+          city: place.city.trim(),
+          state: place.state,
+          place: { create: place },
+        },
+        select: { id: true, user: true, name: true, state: true, city: true },
+      });
+
+      const save = () => move
+        ? ctx.prisma.$transaction(async tx => {
+            // Prisma's updateMany also changes the historical updatedAt timestamp.
+            const changed = await tx.$executeRaw`
+              UPDATE Place SET id = ${`archived:${placeId}`}
+              WHERE id = ${placeId} AND spotId = ${move.oldSpotId}
+            `;
+            return changed === 1 ? create(tx) : null;
+          })
+        : create(ctx.prisma);
+
+      const failure = new Error("Oops! Something went wrong. Please try again later.");
+      let spot;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          spot = await save();
+          break;
+        } catch (error) {
+          if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw failure;
+          if (error.code === "P2002") break;
+          const busy = error.code === "P2034" ||
+            (error.code === "P2010" && error.message.includes("SQLITE_BUSY"));
+          if (!move || !busy || attempt >= 3) throw failure;
+          await delay(25 * 2 ** attempt);
         }
       }
+
+      if (spot) {
+        void sendEmail({ spot, user: spot.user, address: place.address });
+        return { id: spot.id };
+      }
+
+      const existing = await ctx.prisma.place.findUnique({
+        where: move?.place ?? { id: placeId },
+        select: { spotId: true },
+      });
+      if (!existing || (move && isClosedSpot(existing.spotId))) throw failure;
+      return { id: existing.spotId };
     }),
   createWing: protectedProcedure
     .input(
