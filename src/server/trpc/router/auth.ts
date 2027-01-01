@@ -75,9 +75,9 @@ export const authRouter = router({
       z.object({
         spotId: z.string(),
         review: z.string(),
-        rating: z.number().positive().min(1).max(10),
+        rating: z.number().int().min(1).max(10),
         visit: visit.optional(),
-        mainImageId: z.string(),
+        mainImageId: z.string().trim().min(1),
         drumImageId: z.string().nullable(),
         flatImageId: z.string().nullable(),
       })

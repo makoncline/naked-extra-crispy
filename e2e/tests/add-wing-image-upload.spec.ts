@@ -1,13 +1,22 @@
 import path from "path";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
 import sharp from "sharp";
 import { setupDatabase } from "../setup/setup";
+
+const cloudinary = "https://api.cloudinary.com/v1_1/**/image/upload";
+const uploadPath = path.join(process.cwd(), "public", "mainWing.webp");
 
 let cleanup: () => Promise<void> = async () => {};
 
 test.afterEach(async () => {
   await cleanup();
 });
+
+function interceptNextUpload(page: Page) {
+  return new Promise<Route>((resolve, reject) => {
+    page.route(cloudinary, resolve, { times: 1 }).catch(reject);
+  });
+}
 
 const openAddWingPage = async ({
   page,
@@ -36,6 +45,7 @@ const openAddWingPage = async ({
 
   await page.goto(`/spots/${setup.spot.id}/addWing`);
   await expect(page.getByRole("heading", { name: setup.spot.name })).toBeVisible();
+  return setup.spot;
 };
 
 test("rating controls fit on one row on mobile", async ({ page, context }) => {
@@ -51,22 +61,14 @@ test("rating controls fit on one row on mobile", async ({ page, context }) => {
   expect(Math.abs((firstBox?.y ?? 0) - (lastBox?.y ?? 0))).toBeLessThan(2);
 });
 
-test("large phone photo is cropped to a bounded JPEG", async ({ page, context }) => {
-  let uploadBody = "";
-  await page.route("https://api.cloudinary.com/v1_1/**/image/upload", async (route) => {
-    uploadBody = route.request().postDataBuffer()?.toString("latin1") ?? "";
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ public_id: "mock-main-image-id" }),
-    });
-  });
+test("a portrait photo fits a small phone and crops to a bounded JPEG", async ({ page, context }) => {
+  const upload = interceptNextUpload(page);
 
+  await page.setViewportSize({ width: 320, height: 568 });
   await openAddWingPage({ page, context });
 
   const phonePhoto = await sharp({
-    create: { width: 2400, height: 2400, channels: 3, background: "#d97706" },
+    create: { width: 2400, height: 4800, channels: 3, background: "#d97706" },
   })
     .jpeg()
     .toBuffer();
@@ -77,13 +79,14 @@ test("large phone photo is cropped to a bounded JPEG", async ({ page, context })
   });
 
   await expect(page.getByRole("dialog", { name: "Upload Preview" })).toBeVisible();
-  await expect(page.getByAltText("Crop preview")).toBeVisible();
+  const preview = page.getByAltText("Crop preview");
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  const ratio = await preview.evaluate((image) => image.clientWidth / image.clientHeight);
+  expect(ratio).toBeCloseTo(0.5, 2);
+  const selection = await page.locator(".ReactCrop__crop-selection").boundingBox();
+  expect(Math.abs(selection!.width - selection!.height)).toBeLessThan(1);
+  await expect(page.getByRole("button", { name: "Looks Good!" })).toBeInViewport({ ratio: 1 });
 
-  const uploadResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes("/image/upload") &&
-      response.request().method() === "POST"
-  );
   await page.getByRole("button", { name: "Looks Good!" }).click();
 
   await expect(page.getByRole("button", { name: "Uploading" })).toBeDisabled();
@@ -92,7 +95,9 @@ test("large phone photo is cropped to a bounded JPEG", async ({ page, context })
     .toBeVisible();
   await expect(page.getByAltText("wing image")).toHaveCount(0);
 
-  await uploadResponse;
+  const route = await upload;
+  const uploadBody = route.request().postDataBuffer()?.toString("latin1");
+  await route.fulfill({ json: { public_id: "mock-main-image-id" } });
 
   await expect(page.locator('input[name="mainImageId"]')).toHaveValue(
     "mock-main-image-id"
@@ -106,112 +111,144 @@ test("large phone photo is cropped to a bounded JPEG", async ({ page, context })
   expect(uploadBody).toContain("Content-Type: image/jpeg");
 });
 
-test("user sees Cloudinary details when Cloudinary rejects the upload", async ({
-  page,
-  context,
-}) => {
-  await page.route(
-    "https://api.cloudinary.com/v1_1/**/image/upload",
-    async (route) => {
-      await route.fulfill({
+test("upload details and retry stay accessible on a small phone", async ({ page, context }) => {
+  const reason = "Upload preset must be whitelisted for unsigned uploads";
+  let attempts = 0;
+  await page.route(cloudinary, (route) => {
+    if (++attempts === 1) {
+      return route.fulfill({
         status: 400,
-        contentType: "application/json",
-        body: JSON.stringify({
-          error: { message: "Upload preset must be whitelisted for unsigned uploads" },
-        }),
+        json: { error: { message: reason, details: "x".repeat(2000) } },
       });
     }
-  );
-
-  await openAddWingPage({ page, context });
-
-  const uploadPath = path.join(process.cwd(), "public", "mainWing.webp");
-  await page.locator("input#main").setInputFiles(uploadPath);
-
-  await expect(page.getByRole("dialog", { name: "Upload Preview" })).toBeVisible();
-
-  await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.url().includes("/image/upload") &&
-        response.request().method() === "POST"
-    ),
-    page.getByRole("button", { name: "Looks Good!" }).click(),
-  ]);
-
-  await expect(
-    page.getByText("There was a problem uploading the image. Try again later.")
-  ).toBeVisible();
-  await expect(page.getByText(/Cloudinary response \(400(?: Bad Request)?\):/)).toBeVisible();
-  await expect(
-    page.getByText(
-      '{"error":{"message":"Upload preset must be whitelisted for unsigned uploads"}}'
-    )
-  ).toBeVisible();
-  await expect(page.locator('input[name="mainImageId"]')).toHaveValue("");
-});
-
-test("failed rating create keeps the user on the add-wing page", async ({
-  page,
-  context,
-}) => {
-  const setup = await setupDatabase();
-  cleanup = setup.cleanup;
-
-  await context.addCookies([
-    {
-      name: "next-auth.session-token",
-      value: setup.sessionToken,
-      domain: "localhost",
-      path: "/",
-    },
-  ]);
-
-  await page.route("https://api.cloudinary.com/v1_1/**/image/upload", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ public_id: "mock-main-image-id" }),
-    });
+    return route.fulfill({ json: { public_id: "retried" } });
   });
 
-  await page.goto(`/spots/${setup.spot.id}/addWing`);
-  await expect(page.getByRole("heading", { name: setup.spot.name })).toBeVisible();
-
-  const uploadPath = path.join(process.cwd(), "public", "mainWing.webp");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openAddWingPage({ page, context });
   await page.locator("input#main").setInputFiles(uploadPath);
   await page.getByRole("button", { name: "Looks Good!" }).click();
-  await expect(page.locator('input[name="mainImageId"]')).toHaveValue(
-    "mock-main-image-id"
-  );
 
-  await page.route("**/api/trpc/auth.createWing*", async (route) => {
-    await route.fulfill({
-      status: 500,
-      contentType: "application/json",
-      body: JSON.stringify([
-        {
-          error: {
-            message: "create failed",
-            code: -32603,
-            data: {
-              code: "INTERNAL_SERVER_ERROR",
-              httpStatus: 500,
-              path: "auth.createWing",
-            },
-          },
-        },
-      ]),
-    });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("The upload failed");
+  await expect(dialog.getByText(/Cloudinary response/)).toBeHidden();
+  await dialog.getByText("Upload details").click();
+  await expect(dialog.getByText(/Cloudinary response \(400(?: Bad Request)?\):/)).toContainText(reason);
+  await expect(page.locator('input[name="mainImageId"]')).toHaveValue("");
+  const retry = dialog.getByRole("button", { name: "Retry upload" });
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await retry.click();
+  await expect(page.locator('input[name="mainImageId"]')).toHaveValue("retried");
+});
+
+test("an unreadable photo offers a working file picker instead of a spinner", async ({ page, context }) => {
+  await page.route(cloudinary, (route) => route.fulfill({ json: { public_id: "readable" } }));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openAddWingPage({ page, context });
+  await page.locator("input#main").setInputFiles({
+    name: "broken.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("broken"),
   });
 
-  await page.getByRole("button", { name: "8" }).click();
-  await page
-    .getByRole("textbox", { name: "review" })
-    .fill("These wings should not be saved because the mocked create fails.");
-  await page.getByRole("button", { name: "Submit" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("Choose a JPG");
+  await expect(dialog.getByRole("status", { name: "Loading" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Looks Good!" })).toHaveCount(0);
+  const choose = dialog.getByRole("button", { name: "Choose another photo" });
+  await expect(choose).toBeInViewport({ ratio: 1 });
+  const picker = page.waitForEvent("filechooser");
+  await choose.click();
+  await (await picker).setFiles(uploadPath);
+  await dialog.getByRole("button", { name: "Looks Good!" }).click();
+  await expect(page.locator('input[name="mainImageId"]')).toHaveValue("readable");
+});
 
-  await expect(page).toHaveURL(new RegExp(`/spots/${setup.spot.id}/addWing$`));
+test("canceling an upload lets the user retry the same photo", async ({ page, context }) => {
+  const upload = interceptNextUpload(page);
+  await openAddWingPage({ page, context });
+  const input = page.locator("input#main");
+  const save = page.getByRole("button", { name: "Looks Good!" });
+  await input.setInputFiles(uploadPath);
+  await save.click();
+  const pending = await upload;
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Submit" })).toBeEnabled();
+
+  await page.route(cloudinary, (route) => route.fulfill({ json: { public_id: "current" } }));
+  await input.setInputFiles(uploadPath);
+  await save.click();
+  const field = page.locator('input[name="mainImageId"]');
+  await expect(field).toHaveValue("current");
+  await pending.fulfill({ json: { public_id: "canceled" } });
+  await expect(page.getByRole("button", { name: "Remove main photo" })).toBeVisible();
+  await expect(field).toHaveValue("current");
+});
+
+test("only a score and a current main photo are required to post once", async ({ page, context }) => {
+  let uploads = 0;
+  let saves = 0;
+  await page.route("https://res.cloudinary.com/**", (route) => route.fulfill({ path: uploadPath }));
+  await page.route(cloudinary, (route) =>
+    route.fulfill({ json: { public_id: `photo-${++uploads}` } }));
+  page.on("request", (request) => {
+    if (request.url().includes("/api/trpc/auth.createWing")) saves++;
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  const spot = await openAddWingPage({ page, context });
+  const submit = page.getByRole("button", { name: "Submit public rating" });
+  await submit.click();
+  await expect(page.getByText("Choose a score from 1 to 10.")).toBeInViewport();
+  await expect(page.getByText("Add a main photo.")).toBeInViewport();
+  await page.getByRole("button", { name: "Rate 7 out of 10" }).click();
+
+  for (const id of ["main", "drum", "flat"]) {
+    const picker = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: new RegExp(id + " photo", "i") }).click();
+    await (await picker).setFiles(uploadPath);
+    await page.getByRole("button", { name: "Looks Good!" }).click();
+    const field = page.locator(`input[name="${id}ImageId"]`);
+    await expect(field).toHaveValue(/photo-\d/);
+    await page.getByRole("button", { name: `Remove ${id} photo` }).click();
+    await expect(field).toHaveValue("");
+    await expect(page.getByAltText("wing image")).toHaveCount(0);
+  }
+  await submit.click();
+  await expect(page.getByText("Add a main photo.")).toBeInViewport();
+  expect(saves).toBe(0);
+
+  await page.locator("input#main").setInputFiles(uploadPath);
+  await page.getByRole("button", { name: "Looks Good!" }).click();
+  await expect(page.locator('input[name="mainImageId"]')).toHaveValue("photo-4");
+  await expect(page.locator("#add-wing").getByRole("alert")).toHaveCount(0);
+  await submit.dblclick();
+  await expect(page).toHaveURL(`/spots/${spot.id}`);
+  await expect(page.getByRole("link", { name: "Read 2 ratings" })).toBeVisible();
+  expect(saves).toBe(1);
+});
+
+test("a failed save leaves all entries on the add-wing page", async ({ page, context }) => {
+  await page.route(cloudinary, (route) =>
+    route.fulfill({ json: { public_id: "mock-main-image-id" } }));
+  const spot = await openAddWingPage({ page, context });
+  await page.locator("input#main").setInputFiles(uploadPath);
+  await page.getByRole("button", { name: "Looks Good!" }).click();
+  const photo = page.locator('input[name="mainImageId"]');
+  await expect(photo).toHaveValue("mock-main-image-id");
+  const score = page.getByRole("button", { name: "Rate 8 out of 10" });
+  const review = page.getByRole("textbox", { name: "review" });
+  await score.click();
+  await review.fill("Crisp, with just enough sauce.");
+  await context.clearCookies({ name: "next-auth.session-token" });
+  const submit = page.getByRole("button", { name: "Submit" });
+  await submit.click();
+
   await expect(page.getByText("Failed to add rating")).toBeVisible();
-  await expect(page.getByRole("heading", { name: setup.spot.name })).toBeVisible();
+  await expect(page).toHaveURL(`/spots/${spot.id}/addWing`);
+  await expect(photo).toHaveValue("mock-main-image-id");
+  await expect(page.getByAltText("wing image")).toBeVisible();
+  await expect(score).toHaveAttribute("aria-pressed", "true");
+  await expect(review).toHaveValue("Crisp, with just enough sauce.");
+  await expect(submit).toBeEnabled();
 });
