@@ -84,8 +84,10 @@ test("keyboard sorting and pagination preserve ties and reload the same ratings"
 test("an expanded oldest-first link reaches the last rating without duplicates", async ({
   page, request,
 }) => {
-  const sitemap = await (await request.get("/sitemap.xml")).text();
-  const expected = Array.from(sitemap.matchAll(/\/wings\/([^<]+)<\/loc>/g), (match) => match[1]);
+  const response = await request.get("/api/trpc/public.getAllWings");
+  expect(response.ok()).toBe(true);
+  const ratings: { id: string }[] = (await response.json()).result.data.json;
+  const expected = ratings.map(({ id }) => id);
   await page.goto("/ratings?reverse=true&show=250");
   await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveText("Oldest");
   const cards = page.getByRole("article");

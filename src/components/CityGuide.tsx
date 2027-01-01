@@ -1,24 +1,37 @@
 import type { InferGetStaticPropsType } from "next";
 import Link from "next/link";
+import { useRouter } from "next/router";
+import { useState } from "react";
 import { CarouselJsonLd } from "next-seo";
 import { Map } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { NextSeo } from "@/components/Seo";
 import { ShareLink } from "@/components/ShareLink";
 import { SpotGrid } from "@/components/SpotGrid";
+import { Button } from "@/components/ui/button";
 import { env } from "@/env/client.mjs";
-import { cityGuides } from "@/lib/cityGuides";
+import { cityGuides, denverRadiusMiles } from "@/lib/cityGuides";
 import { toCloudinaryOgUrl } from "@/lib/cloudinary";
+import { trackVisit } from "@/lib/guideVisit";
 import type { getCityGuideProps } from "@/server/cityGuide";
 
-export function CityGuide({ guide, spots }: InferGetStaticPropsType<typeof getCityGuideProps>) {
-  const { city, state, path } = cityGuides[guide];
+type GuideProps = InferGetStaticPropsType<typeof getCityGuideProps>;
+
+function counts(spots: GuideProps["spots"]) {
   const ratings = spots.reduce((total, spot) => total + spot.numWings, 0);
-  const spotCount = `${spots.length} ${spots.length === 1 ? "spot" : "spots"}`;
-  const ratingCount = `${ratings} ${ratings === 1 ? "rating" : "ratings"}`;
-  const guideTitle = `Best wings in ${city}, ${state}`;
+  return {
+    spotCount: `${spots.length} ${spots.length === 1 ? "spot" : "spots"}`,
+    ratingCount: `${ratings} ${ratings === 1 ? "rating" : "ratings"}`,
+  };
+}
+
+export function CityGuide({ guide, spots }: GuideProps) {
+  const { city, state, path } = cityGuides[guide];
+  const { spotCount, ratingCount } = counts(spots);
+  const location = `${city}, ${state}${guide === "denver" ? ", and nearby cities" : ""}`;
+  const guideTitle = `Best wings in ${location}`;
   const title = `${guideTitle} | Naked Extra Crispy`;
-  const description = `Compare ${spotCount} for Buffalo wings in ${city}, ranked by ${ratingCount}. See photos, get directions and check when each spot was last rated.`;
+  const description = `Compare ${spotCount} for wings in ${location}, ranked by ${ratingCount}. See photos, get directions and check when each spot was last rated.`;
   const url = `${env.NEXT_PUBLIC_BASE_URL}${path}`;
   const featured = spots.find((spot) => spot.images.length);
   const photo = featured?.images[0];
@@ -41,26 +54,84 @@ export function CityGuide({ guide, spots }: InferGetStaticPropsType<typeof getCi
         }}
       />
       <CarouselJsonLd urls={spots.map(({ id }) => `${env.NEXT_PUBLIC_BASE_URL}/spots/${id}`)} />
-      <div className="page-width py-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="headline">Best wings in {city}</h1>
-            <p className="mt-2 font-semibold">{spotCount} · {ratingCount} · Highest scores first</p>
-            {guide === "nyc" && (
-              <p className="mt-1 text-sm">Some ratings are several years old. Check hours and menus before you go.</p>
+      <GuideResults key={guide} guide={guide} spots={spots} guideTitle={guideTitle} />
+    </Layout>
+  );
+}
+
+function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: string }) {
+  const { city, area } = cityGuides[guide];
+  const router = useRouter();
+  const [{ cityOnly, multipleRatings }, setFilters] = useState({
+    cityOnly: guide === "denver" && router.query.cityOnly === "1",
+    multipleRatings: router.query.multipleRatings === "1",
+  });
+
+  function changeFilters(cityOnly: boolean, multipleRatings: boolean) {
+    setFilters({ cityOnly, multipleRatings });
+    trackVisit("engaged");
+    // Keep the selection in Next's history entry for Back without changing the public URL.
+    const query = { ...router.query, cityOnly: Number(cityOnly), multipleRatings: Number(multipleRatings) };
+    void router.replace({ query }, router.asPath, { shallow: true, scroll: false });
+  }
+
+  const results = spots.filter((spot) =>
+    (!cityOnly || spot.city === city) && (!multipleRatings || spot.numWings >= 2)
+  );
+  const { spotCount, ratingCount } = counts(results);
+  const mobileCount = results.filter((spot) => spot.venue?.mobile).length;
+  const inDenver = results.filter((spot) => spot.city === city && !spot.venue?.mobile).length;
+  const nearby = results.length - inDenver - mobileCount;
+  const mapFilters = { city: cityOnly ? city : area, multipleRatings: multipleRatings || undefined };
+
+  return (
+    <div className="page-width py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="headline">Best wings in {city}{guide === "denver" && " and nearby cities"}</h1>
+          <p className="mt-2 max-w-xl text-sm">
+            {guide === "denver"
+              ? `The Denver area includes all of Denver plus spots within ${denverRadiusMiles} miles of downtown Denver. `
+              : "Some ratings are several years old. "}
+            Check hours and menus before you go.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {guide === "denver" && (
+              <Button type="button" variant={cityOnly ? "default" : "outline"} aria-pressed={cityOnly}
+                onClick={() => changeFilters(!cityOnly, multipleRatings)}>
+                Denver only
+              </Button>
+            )}
+            <Button type="button" variant={multipleRatings ? "default" : "outline"} aria-pressed={multipleRatings}
+              onClick={() => changeFilters(cityOnly, !multipleRatings)}>
+              2+ ratings
+            </Button>
+          </div>
+          <div role="status" className="mt-2 font-semibold">
+            <p>{spotCount} · {ratingCount} · Highest scores first</p>
+            {guide === "denver" && (
+              <p className="text-sm">
+                {inDenver} in Denver · {nearby} nearby{mobileCount > 0 && ` · ${mobileCount} mobile`}
+              </p>
             )}
           </div>
-          <div className="flex flex-wrap items-start gap-4">
-            <Link className="punch dice" prefetch={false} href={{ pathname: "/map", query: {
-              filters: JSON.stringify({ city }), sortBy: "rating",
-            } }}>
-              <Map aria-hidden="true" /> Show map
-            </Link>
-            <ShareLink key={guide} kind="guide" title={guideTitle} />
-          </div>
         </div>
-        <SpotGrid spots={spots} guide />
+        <div className="flex flex-wrap items-start gap-4">
+          <Link className="punch dice" prefetch={false} href={{ pathname: "/map", query: {
+            filters: JSON.stringify(mapFilters), sortBy: "rating",
+          } }}>
+            <Map aria-hidden="true" /> Show map
+          </Link>
+          <ShareLink kind="guide" title={guideTitle} />
+          {mobileCount > 0 && <p className="basis-full text-sm">Map shows fixed locations.</p>}
+        </div>
       </div>
-    </Layout>
+      {results.length ? <SpotGrid spots={results} guide /> : (
+        <div className="grid justify-items-start gap-3">
+          <p>No spots match these filters.</p>
+          <Button type="button" onClick={() => changeFilters(false, false)}>Reset filters</Button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -28,12 +28,13 @@ export const MapDisplay = ({ search, onHide }: {
   const handleMapError = useCallback(() => setUnavailable(true), []);
   const nearby = !!userLocation && filters.distance !== "any";
   const area = filters.city || stateLabelByValue.get(filters.state) || filters.state;
-  const inView = unavailable || !camera
+  const mobileOnly = filteredSpots.length > 0 && filteredSpots.every((spot) => spot.venue?.mobile);
+  const inView = unavailable || mobileOnly
     ? filteredSpots
-    : filteredSpots.filter(({ place }) => place && camera.bounds.contains(place));
+    : filteredSpots.filter(({ place }) => place && (!camera || camera.bounds.contains(place)));
   const selected = inView.find((spot) => spot.id === selectedId) ?? inView[0];
   const statesOpen = panel === "states" && !unavailable;
-  const showList = unavailable || panel === "list";
+  const showList = !mobileOnly && (unavailable || panel === "list");
   const Heading = onHide ? "h2" : "h1";
 
   const select = (id: string) => {
@@ -57,6 +58,7 @@ export const MapDisplay = ({ search, onHide }: {
   const noMatches = !filteredSpots.length;
   const hasPins = filteredSpots.some(({ place }) => place);
   const count = unavailable ? "spots" : "in view";
+  const directory = { pathname: "/spots", query: { filters: JSON.stringify(filters) } };
 
   return (
     <section id="search" className={styles.explorer} aria-label="Wing map">
@@ -75,7 +77,7 @@ export const MapDisplay = ({ search, onHide }: {
         >
           {searchOpen ? <X /> : <Search />}
         </button>
-        {!unavailable && (
+        {!unavailable && !mobileOnly && (
           <button
             type="button"
             className={styles.mode}
@@ -127,9 +129,13 @@ export const MapDisplay = ({ search, onHide }: {
         <p role="alert">Location unavailable. Allow location access or search by city.</p>
       )}
 
-      {unavailable && <p role="status">Street map unavailable. Pick a state or use the list.</p>}
-      {unavailable && <StateMap search={search} />}
-      <div className={styles.frame}>
+      {unavailable && !mobileOnly && (
+        <>
+          <p role="status">Street map unavailable. Pick a state or use the list.</p>
+          <StateMap search={search} />
+        </>
+      )}
+      <div className={styles.frame} hidden={mobileOnly && !statesOpen}>
         {statesOpen && (
           <div className={styles.states}>
             <StateMap search={search} onPick={() => setPanel("map")} />
@@ -163,33 +169,40 @@ export const MapDisplay = ({ search, onHide }: {
             {noMatches && <button type="button" onClick={reset}>Reset filters</button>}
             {nearby && <button type="button" onClick={() => search.handleSelectDistance("any")}>Any distance</button>}
             {!noMatches && hasPins && <button type="button" onClick={() => setFitRequest((n) => n + 1)}>Show all matches</button>}
-            {!noMatches && !hasPins && <Link href={{ pathname: "/spots", query: { filters: JSON.stringify(filters) } }}>View in directory</Link>}
+            {!noMatches && !hasPins && <Link href={directory}>View in directory</Link>}
           </div>
         )}
       </div>
 
-      <div className={styles.legend}>
-        {!showList && !statesOpen && <><b>8.3</b> Score {camera && camera.zoom < detailZoom && <><b>5</b> Group</>}</>}
-        <span role="status">{inView.length} {count}</span>
-        {!showList && !statesOpen && camera && (
-          <div className={styles.zoom}>
-            <button type="button" aria-label="Fit map to results" onClick={() => setFitRequest((n) => n + 1)}>
-              <Scan />
-            </button>
-            <button type="button" aria-label="Zoom out" disabled={camera.zoom <= 2}
-              onClick={() => camera.map.setZoom(camera.zoom - 1)}><Minus /></button>
-            <button type="button" aria-label="Zoom in" disabled={camera.zoom >= maxZoom}
-              onClick={() => camera.map.setZoom(camera.zoom + 1)}><Plus /></button>
-          </div>
-        )}
-      </div>
+      {mobileOnly ? (
+        <p role="status">
+          Mobile spots have no fixed location.{" "}
+          <Link className="underline" href={directory}>View in directory</Link>
+        </p>
+      ) : (
+        <div className={styles.legend}>
+          {!showList && !statesOpen && <><b>8.3</b> Score {camera && camera.zoom < detailZoom && <><b>5</b> Group</>}</>}
+          <span role="status">{inView.length} {count}</span>
+          {!showList && !statesOpen && camera && (
+            <div className={styles.zoom}>
+              <button type="button" aria-label="Fit map to results" onClick={() => setFitRequest((n) => n + 1)}>
+                <Scan />
+              </button>
+              <button type="button" aria-label="Zoom out" disabled={camera.zoom <= 2}
+                onClick={() => camera.map.setZoom(camera.zoom - 1)}><Minus /></button>
+              <button type="button" aria-label="Zoom in" disabled={camera.zoom >= maxZoom}
+                onClick={() => camera.map.setZoom(camera.zoom + 1)}><Plus /></button>
+            </div>
+          )}
+        </div>
+      )}
       {selected && (
         <MapSpotCard spot={selected} distance={spotDistancesMap?.[selected.id]?.display}
           onStep={inView.length > 1 ? step : undefined} />
       )}
       <div className={styles.links}>
         {!unavailable && <button type="button" aria-expanded={statesOpen} onClick={() => togglePanel("states")}>
-          <Map /> {statesOpen ? "Street map" : "Browse by state"}
+          <Map /> {statesOpen ? "Close state map" : "Browse by state"}
         </button>}
         <Link href="/spots/add"><Plus /> Add a spot</Link>
       </div>

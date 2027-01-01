@@ -1,4 +1,5 @@
 import { trackVisit } from "@/lib/guideVisit";
+import { locationLabel, ScheduleLink } from "./SpotInfo";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -74,7 +75,8 @@ export function MapSpotCard({
           <h3>
             <Link href={url} prefetch={false} title={name}>{name}</Link>
           </h3>
-          <p>{city}, {state}{distance && ` · ${distance} away`}</p>
+          <p>{locationLabel(spot)}{distance && ` · ${distance} away`}</p>
+          {spot.venue?.note && <p>{spot.venue.note}</p>}
           <div className={styles.facts}>
             {numWings > 0 ? <RatingBadge rating={spot.rating} /> : <strong>Unrated</strong>}
             {ratingCount(numWings)}
@@ -94,6 +96,7 @@ export function MapSpotCard({
           <Link href={numWings ? `${url}#results` : `${url}/addWing`} prefetch={false}>
             {numWings ? "Read ratings" : "Add rating"}
           </Link>
+          {spot.venue?.mobile && <ScheduleLink name={name} mobile={spot.venue.mobile} />}
           {destination && (
             <a onClick={() => trackVisit("maps")} href={`https://www.google.com/maps/dir/?${destination}`} target="_blank" rel="noreferrer">
               <Navigation size={16} aria-hidden="true" /> Directions
@@ -145,8 +148,9 @@ export function MapSpotList({
             <span>
               {spot.name}
               <small>
-                {spot.city}, {spot.state}{distance && ` · ${distance}`} · {ratingCount(spot.numWings)}
+                {locationLabel(spot)}{distance && ` · ${distance}`} · {ratingCount(spot.numWings)}
               </small>
+              {spot.venue?.note && <small>{spot.venue.note}</small>}
             </span>
             <b>{spot.numWings ? `${spot.rating}/10` : "New"}</b>
             <ChevronRight size={17} aria-hidden="true" />

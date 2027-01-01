@@ -88,9 +88,21 @@ async function seedTestDb() {
     },
   });
 
-  for (const { name, city, state = "NY", lat = 40.75, lng, address, ratings } of [
+  for (const { id: spotId, name, city, state = "NY", lat = 40.75, lng, address, ratings, reviews } of [
     { name: "Mile High Pub", city: "Denver", state: "CO", lat: 39.74, lng: -104.99, ratings: [7] },
     { name: "Cherry Creek Grill", city: "Denver", state: "CO", lat: 39.74, lng: -104.95, ratings: [8, 10] },
+    {
+      id: "clmtxv47c0005mh0811uwasff", name: "Park Burger - RiNo", city: "Denver", state: "CO",
+      lat: 39.76, lng: -104.98, ratings: [8], reviews: ["The dry rub had a smoky finish."],
+    },
+    {
+      id: "clq5bmy6b0004l5087xhwdd3u", name: "ShaWING", city: "Denver", state: "CO",
+      lat: 39.73, lng: -104.97, ratings: [5], reviews: ["Mild sauce and crisp skin."],
+    },
+    {
+      id: "cmxq7m8tg000008l6wxvar9v4", name: "Prost", city: "Denver", state: "CO",
+      lat: 39.77, lng: -105.14, ratings: [6, 6], reviews: ["The pepper sauce stood out.", "  "],
+    },
     { name: "Lake Wings", city: "Buffalo", lat: 42.88, lng: -78.876, ratings: [8, 9] },
     { name: "Lake Tavern", city: "Buffalo", lat: 42.88, lng: -78.87, ratings: [7] },
     { name: "Lake Grill", city: "Rochester", lat: 43.16, lng: -77.61, ratings: [10] },
@@ -107,13 +119,13 @@ async function seedTestDb() {
     { name: "New Cafe", city: "New York City", lng: -73.96, ratings: [] },
     { name: "Prairie Pub", city: "Manhattan", state: "KS", lat: 39.18, lng: -96.57, ratings: [10] },
   ]) {
-    const id = name.toLowerCase().replaceAll(" ", "-");
+    const id = spotId ?? name.toLowerCase().replaceAll(" ", "-");
     await prisma.spot.create({
       data: {
         id, name, city, state, userId: user.id,
         place: { create: { id, name, city, state, lat, lng, address } },
         wings: { create: ratings.map((rating, index) => ({
-          userId: user.id, review: name, rating,
+          userId: user.id, review: reviews?.[index] ?? name, rating,
           createdAt: new Date(Date.UTC(2022 + index, 5, 1)),
         })) },
       },

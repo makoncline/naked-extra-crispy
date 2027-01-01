@@ -67,7 +67,7 @@ test("cancelling native guide sharing is quiet and never copies or counts", asyn
   const { calls, events } = await openPage(page, guide, "cancel");
   await page.getByRole("button", { name: "Share guide" }).click();
   expect(await calls.jsonValue()).toEqual({
-    shared: [{ title: "Best wings in Denver, CO", url: baseURL + guide + "?c=share-guide" }],
+    shared: [{ title: "Best wings in Denver, CO, and nearby cities", url: baseURL + guide + "?c=share-guide" }],
     copied: [],
   });
   await expect(page.getByText("Link copied")).toHaveCount(0);

@@ -3,6 +3,7 @@ import { router, publicProcedure } from "../trpc";
 import { siteConfig } from "../../../siteConfig";
 import { sendEmail } from "../../sendEmail";
 import { limitToOneDecimal } from "../../../lib/limitToDecimal";
+import { isClosedSpot, normalizeSpot } from "../../venueDetails";
 import { maxRatingsBatch, ratingsPageSize } from "../../../lib/ratingsQuery";
 import { Prisma } from "@prisma/client";
 
@@ -108,13 +109,13 @@ export const publicRouter = router({
       wingStats.map((stat) => [stat.spotId, stat] as const)
     );
 
-    return spots.map((spot) => {
+    return spots.filter((spot) => !isClosedSpot(spot.id)).map((spot) => {
       const stat = wingStatsBySpotId.get(spot.id);
       const numWings = stat?._count._all ?? 0;
       const rating =
         stat?._avg.rating != null ? limitToOneDecimal(stat._avg.rating) : 0;
       const lastRatingYear = stat?._max.createdAt?.getUTCFullYear() ?? null;
-      return { ...spot, rating, numWings, lastRatingYear };
+      return { ...normalizeSpot(spot), rating, numWings, lastRatingYear };
     });
   }),
   getSpot: publicProcedure
@@ -131,19 +132,26 @@ export const publicRouter = router({
       const numWings = spot.wings.length;
       const roundedRating =
         numWings > 0 ? limitToOneDecimal(totalRating / numWings) : 0;
-      return { ...spot, rating: roundedRating, numWings };
+      return {
+        ...normalizeSpot(spot),
+        wings: spot.wings.map((wing) => ({ ...wing, spot: normalizeSpot(wing.spot) })),
+        rating: roundedRating,
+        numWings,
+      };
     }),
   getSpotName: publicProcedure
     .input(z.object({ spotId: z.string() }))
     .query(async ({ input, ctx }) => {
-      return await ctx.prisma.spot.findFirstOrThrow({
+      const spot = await ctx.prisma.spot.findFirstOrThrow({
         where: {
           id: input.spotId,
         },
         select: {
+          id: true,
           name: true,
         },
       });
+      return { ...spot, closed: isClosedSpot(spot.id) };
     }),
   getRatings: publicProcedure
     .input(z.object({
@@ -185,7 +193,11 @@ export const publicRouter = router({
       ]);
       // Prisma returns no rows when the cursor rating was deleted.
       const incomplete = cursor != null && wings.length < cursor.take;
-      return { wings, total, incomplete };
+      return {
+        wings: wings.map((wing) => ({ ...wing, spot: normalizeSpot(wing.spot) })),
+        total,
+        incomplete,
+      };
     }),
   getAllWings: publicProcedure.query(async ({ ctx }) => {
     return await ctx.prisma.wing.findMany({
@@ -208,11 +220,12 @@ export const publicRouter = router({
   getWing: publicProcedure
     .input(z.object({ wingId: z.string() }))
     .query(async ({ input, ctx }) => {
-      return await ctx.prisma.wing.findFirstOrThrow({
+      const wing = await ctx.prisma.wing.findFirstOrThrow({
         where: {
           id: input.wingId,
         },
         ...defaultWingsSelect,
       });
+      return { ...wing, spot: normalizeSpot(wing.spot) };
     }),
 });

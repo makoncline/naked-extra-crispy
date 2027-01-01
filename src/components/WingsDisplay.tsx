@@ -1,4 +1,5 @@
 import { trackVisit } from "@/lib/guideVisit";
+import { locationLabel, VenueNote } from "./SpotInfo";
 import Link from "next/link";
 import React from "react";
 import { useRouter } from "next/router";
@@ -80,7 +81,7 @@ export const WingsDisplay = ({
   return (
     <section id="results" className="scroll-mt-6" aria-busy={directory?.loading}>
       {numWings > 1 && (
-        <div className="mb-6 flex items-center gap-2">
+        <div className="mb-6 flex flex-wrap items-center gap-2">
           <strong className="mr-auto">{numWings} ratings</strong>
           <Select
             value={sort}
@@ -139,8 +140,9 @@ export const WingsDisplay = ({
                         <MapPin className="size-5 text-destructive" />
                       </a>
                     )}
-                    {wing.spot.city}, {wing.spot.state}
+                    {locationLabel(wing.spot)}
                   </div>
+                  <VenueNote venue={wing.spot.venue} />
                 </div>
               )}
               <RatingDisplay rating={wing.rating} />

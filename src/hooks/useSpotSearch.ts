@@ -1,5 +1,5 @@
-import { cityGuideFor, cityGuides, compareByRating } from "@/lib/cityGuides";
-import { getDistance } from "geolib";
+import { cityGuideFor, cityGuides, compareByRating, type CityGuideId } from "@/lib/cityGuides";
+import getDistance from "geolib/es/getDistance";
 import { useRouter } from "next/router";
 import React from "react";
 import { STATE_OPTIONS } from "../components/SelectStateOptions";
@@ -22,6 +22,10 @@ import { useUserLocation } from "./useUserLocation";
 
 export const stateLabelByValue: Map<string, string> = new Map(
   STATE_OPTIONS.map(({ value, label }) => [value, label] as const)
+);
+
+const guideByArea = new Map<string, CityGuideId>(
+  (Object.keys(cityGuides) as CityGuideId[]).map((id) => [cityGuides[id].area, id] as const)
 );
 
 export const useSpotSearch = ({
@@ -78,7 +82,7 @@ export const useSpotSearch = ({
       reverse,
       sortBy,
       defaultSortBy,
-      defaultFilters,
+      defaultFilters: filters.city ? defaultFilterValues : defaultFilters,
     });
 
     if (filters.city && router.query.sortBy === "rating" && sortBy === "rating") {
@@ -118,10 +122,11 @@ export const useSpotSearch = ({
     .filter((spot) => !filters.highScore || spot.rating >= 8)
     .filter((spot) => !filters.multipleRatings || spot.numWings >= 2);
 
+  const selectedGuide = guideByArea.get(filters.city);
   const filteredSpots = matchingSpots
     .filter((spot) => (filters.state ? spot.state === filters.state : true))
-    .filter((spot) => filters.city === cityGuides.nyc.city
-      ? cityGuideFor(spot) === "nyc"
+    .filter((spot) => selectedGuide
+      ? cityGuideFor(spot) === selectedGuide
       : !filters.city || spot.city === filters.city)
     .filter((spot) => {
       if (!userLocation) {
@@ -166,8 +171,9 @@ export const useSpotSearch = ({
     const state = spot.state.trim();
     if (state) stateCounts.set(state, (stateCounts.get(state) ?? 0) + 1);
     const city = spot.city.trim();
-    if (city && city !== cityGuides.nyc.city) cities.add(city);
-    if (cityGuideFor(spot) === "nyc") cities.add(cityGuides.nyc.city);
+    if (city && !guideByArea.has(city)) cities.add(city);
+    const guide = cityGuideFor(spot);
+    if (guide) cities.add(cityGuides[guide].area);
   }
   const stateOptions = Array.from(stateCounts.keys()).sort();
   const cityOptions = Array.from(cities).sort();
