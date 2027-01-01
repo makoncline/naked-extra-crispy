@@ -3,9 +3,9 @@ import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackVisit } from "@/lib/guideVisit";
 
-type ShareLinkProps = { kind: "guide" | "spot"; title: string };
+type ShareLinkProps = { kind: "guide" | "spot"; title: string; pending?: boolean };
 
-export function ShareLink({ kind, title }: ShareLinkProps) {
+export function ShareLink({ kind, title, pending }: ShareLinkProps) {
   const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manualUrl, setManualUrl] = useState("");
@@ -48,7 +48,7 @@ export function ShareLink({ kind, title }: ShareLinkProps) {
   return (
     <div className="relative grid min-w-0">
       {kind === "guide" ? (
-        <button type="button" className="punch" disabled={sharing} onClick={share}>
+        <button type="button" className="punch disabled:pointer-events-none disabled:opacity-50" disabled={pending || sharing} onClick={share}>
           <Share2 aria-hidden="true" /> Share guide
         </button>
       ) : (
