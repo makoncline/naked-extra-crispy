@@ -73,12 +73,12 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
     route.fulfill({ json: { public_id: "mock-main-image-id" } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(guide + "?c=" + campaign);
-  await expect(page).toHaveTitle(/Best wings in Denver/);
+  await expect(page).toHaveTitle(/Best wings in Denver, CO, and nearby cities/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + guide);
-  await expect(page.locator("article h3")).toHaveText(["Cherry Creek Grill", "Mile High Pub"]);
+  await expect(page.locator("article h3")).toContainText(["Cherry Creek Grill", "Mile High Pub", "Prost", "ShaWING"]);
   const counts = await page.locator("article .spot-actions a:first-child").allTextContents();
   const total = counts.reduce((sum, label) => sum + parseInt(label, 10), 0);
-  await expect(page.getByText(`2 spots · ${total} ratings · Highest scores first`)).toBeVisible();
+  await expect(page.getByText(`${counts.length} spots · ${total} ratings · Highest scores first`)).toBeVisible();
   await page.reload();
   const card = page.getByRole("article").first();
   for (let click = 0; click < 2; click++) {
@@ -87,7 +87,7 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
     await (await popup).close();
   }
   await card.getByRole("link", { name: "Cherry Creek Grill", exact: true }).click();
-  await expect(page.getByRole("link", { name: "All Denver wing spots" })).toHaveAttribute("href", guide);
+  await expect(page.getByRole("link", { name: "All Denver area wing spots" })).toHaveAttribute("href", guide);
   await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
   await page.getByRole("link", { name: "Add rating" }).click();
   await page.getByRole("button", { name: "Continue with Google" }).click();

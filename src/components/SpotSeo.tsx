@@ -21,13 +21,22 @@ function excerpt(body: string) {
 }
 
 export function SpotSeo({ spot }: { spot: Spot }) {
-  const { place, numWings, rating, wings } = spot;
+  const { numWings, rating, wings, venue, place } = spot;
+  const mobile = venue?.mobile;
   const rated = numWings > 0;
   const name = seoText(spot.name);
-  const city = seoText(place?.city.trim() || spot.city);
+  if (venue?.closed) {
+    return (
+      <NextSeo
+        title={`Wing ratings at ${name} (closed)`}
+        description={`This location has closed. Read past wing ratings for ${name}.`}
+        noindex
+      />
+    );
+  }
+  const city = mobile ? undefined : seoText(place?.city.trim() || spot.city);
   const state = seoText(place?.state.trim() || spot.state);
-  const street = seoText(streetAddress(spot));
-  const location = [city, state].filter(Boolean).join(", ");
+  const location = mobile ? `the ${mobile.area}` : [city, state].filter(Boolean).join(", ");
   const restaurant = location ? `${name} in ${location}` : name;
   const title = `Wings at ${restaurant}${rated ? ` | ${rating}/10` : ""}`;
   const count = `${numWings} ${numWings === 1 ? "rating" : "ratings"}`;
@@ -64,8 +73,9 @@ export function SpotSeo({ spot }: { spot: Spot }) {
         name={name}
         description={description}
         url={url}
+        areaServed={mobile?.area}
         address={{
-          streetAddress: street || undefined,
+          streetAddress: seoText(streetAddress(spot)) || undefined,
           addressLocality: city,
           addressRegion: state,
           addressCountry: "US",

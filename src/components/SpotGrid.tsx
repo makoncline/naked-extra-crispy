@@ -1,11 +1,10 @@
 import type { useSpotSearch } from "../hooks/useSpotSearch";
-import type { RouterOutputs } from "../utils/trpc";
 import { ImageDisplay } from "./ImageDisplay";
-import { SpotInfo } from "./SpotInfo";
+import { SpotInfo, type SpotCard } from "./SpotInfo";
 import { RatingBadge } from "./RatingDisplay";
 
 export const SpotGrid = ({ spots, spotDistancesMap, guide }: {
-  spots: RouterOutputs["public"]["getAllSpots"];
+  spots: SpotCard[];
   guide?: boolean;
   spotDistancesMap?: ReturnType<typeof useSpotSearch>["spotDistancesMap"];
 }) => (

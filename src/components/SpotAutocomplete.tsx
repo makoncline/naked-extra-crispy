@@ -2,6 +2,7 @@ import React from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { mobileLabel } from "./SpotInfo";
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { RouterOutputs } from "../utils/trpc";
 import { Label } from "@/components/ui/label";
@@ -16,7 +17,7 @@ import {
 
 type AutoCompleteSpot = Pick<
   RouterOutputs["public"]["getAllSpots"][number],
-  "name" | "id" | "place"
+  "name" | "id" | "place" | "venue"
 >;
 
 export const SpotAutocomplete = ({
@@ -92,16 +93,18 @@ export const SpotAutocomplete = ({
             No spots found. <Link href="/spots/add">Add new spot?</Link>
           </ComboboxEmpty>
           <ComboboxList>
-            {(spot: AutoCompleteSpot) => (
-              <ComboboxItem key={spot.id} value={spot}>
-                <div className="grid">
-                  <strong>{spot.name}</strong>
-                  {spot.place?.address ? (
-                    <small className="text-muted-foreground">{spot.place.address}</small>
-                  ) : null}
-                </div>
-              </ComboboxItem>
-            )}
+            {(spot: AutoCompleteSpot) => {
+              const mobile = spot.venue?.mobile;
+              const location = mobile ? mobileLabel(mobile) : spot.place?.address;
+              return (
+                <ComboboxItem key={spot.id} value={spot}>
+                  <div className="grid">
+                    <strong>{spot.name}</strong>
+                    {location && <small className="text-muted-foreground">{location}</small>}
+                  </div>
+                </ComboboxItem>
+              );
+            }}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>

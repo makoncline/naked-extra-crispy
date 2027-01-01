@@ -17,6 +17,7 @@ import { Card } from "../../../components/Card";
 import { WingsDisplay } from "../../../components/WingsDisplay";
 import { ShareLink } from "@/components/ShareLink";
 import { SpotSeo } from "@/components/SpotSeo";
+import { TruckSchedule, VenueNote } from "@/components/SpotInfo";
 import { siteConfig } from "../../../siteConfig";
 import { prisma } from "../../../server/db/client";
 import { appRouter } from "../../../server/trpc/router/_app";
@@ -36,20 +37,25 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
   if (!spot) {
     return <Error statusCode={404} />;
   }
-  const { name, wings } = spot;
+  const { name, wings, venue } = spot;
   const guide = cityGuideFor(spot);
-  const location = [spot.city, spot.state].filter(Boolean).join(", ");
+  const mobile = venue?.mobile;
+  const location = mobile ? `the ${mobile.area}` : [spot.city, spot.state].filter(Boolean).join(", ");
   const score = spot.numWings > 0 ? ` · ${spot.rating}/10` : "";
+  const shareTitle = venue?.closed
+    ? `Wing ratings at ${name} (closed)`
+    : `Wings at ${name}${location ? ` in ${location}` : ""}`;
   return (
     <>
       <SpotSeo spot={spot} />
       <Layout>
         {guide && (
           <Link href={cityGuides[guide].path} className="mb-4 inline-block font-bold underline">
-            All {cityGuides[guide].city} wing spots
+            All {cityGuides[guide].area} wing spots
           </Link>
         )}
-        <h1>{spot.name}</h1>
+        <h1 className="wrap-anywhere">{name}</h1>
+        <VenueNote venue={venue} />
         <div className="h-8" />
         <Card>
           <ImageDisplay
@@ -58,7 +64,9 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
           />
           <Card.Body className="justify-between">
             <div className="grid gap-5">
-              {spot.place ? (
+              {mobile ? (
+                <TruckSchedule name={name} mobile={mobile} />
+              ) : spot.place ? (
                 <a
                   onClick={() => trackVisit("maps")}
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.place.name)}&query_place_id=${spot.place.id}`}
@@ -83,19 +91,21 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
                   </Link>
                 </Button>
               )}
-              <Button asChild variant="secondary" size="lg">
-                <Link href={`/spots/${spotId}/addWing`}><Plus /> Add rating</Link>
-              </Button>
-              <ShareLink
-                key={spotId}
-                kind="spot"
-                title={`Wings at ${name}${location ? ` in ${location}` : ""}${score}`}
-              />
+              {!venue?.closed && (
+                <Button asChild variant="secondary" size="lg">
+                  <Link href={`/spots/${spotId}/addWing`}><Plus /> Add rating</Link>
+                </Button>
+              )}
+              <ShareLink key={spotId} kind="spot" title={shareTitle + score} />
             </div>
           </Card.Body>
         </Card>
-        <h2 className="headline mt-12 mb-5">Wing ratings</h2>
-        <WingsDisplay wings={wings} />
+        {(!venue?.closed || wings.length > 0) && (
+          <>
+            <h2 className="headline mt-12 mb-5">Wing ratings</h2>
+            <WingsDisplay wings={wings} />
+          </>
+        )}
       </Layout>
     </>
   );

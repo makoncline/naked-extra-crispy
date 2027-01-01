@@ -13,6 +13,7 @@ import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { Layout } from "../../components/Layout";
 import { WingDisplay } from "../../components/WingDisplay";
+import { TruckSchedule, VenueNote } from "@/components/SpotInfo";
 import { toCloudinaryOgUrl } from "@/lib/cloudinary";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import { appRouter } from "../../server/trpc/router/_app";
@@ -64,17 +65,20 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     }
   };
   const { spot } = wing;
+  const { closed, mobile } = spot.venue ?? {};
+  const location = mobile ? `the ${mobile.area}` : `${spot.city}, ${spot.state}`;
   const photo = wing.images.find((image) => image.type === "main") ?? wing.images[0];
   const description = reviewExcerpt(
     wing.review.trim() ||
-      `A diner gave the Buffalo wings at ${spot.name} in ${spot.city}, ${spot.state} a score of ${wing.rating}/10.`
+      `A diner gave the Buffalo wings at ${spot.name} in ${location} a score of ${wing.rating}/10.`
   );
   return (
     <>
       <NextSeo
-        title={`${spot.name} wing review – ${wing.rating}/10 | ${siteConfig.title}`}
+        title={`${spot.name}${closed ? " (closed)" : ""} wing review – ${wing.rating}/10 | ${siteConfig.title}`}
         description={description}
-        canonical={`${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}`}
+        canonical={closed ? undefined : `${env.NEXT_PUBLIC_BASE_URL}/wings/${wing.id}`}
+        noindex={closed}
         openGraph={{
           images: photo ? [{
             url: toCloudinaryOgUrl(photo.key),
@@ -86,7 +90,9 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         }}
       />
       <Layout>
-        <h1 className="mb-2">{spot.name}</h1>
+        <h1 className="mb-2 wrap-anywhere">{spot.name}</h1>
+        <VenueNote venue={spot.venue} />
+        {mobile && <TruckSchedule name={spot.name} mobile={mobile} />}
         <div className="h-4" />
         <Button asChild>
           <Link href={`/spots/${spot.id}`}>View spot</Link>

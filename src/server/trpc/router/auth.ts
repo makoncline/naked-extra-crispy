@@ -5,6 +5,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
 import { sendEmail } from "../../sendEmail";
+import { isClosedSpot } from "../../venueDetails";
 import { addSpotInputSchema } from "../../../components/AddSpotForm";
 
 export const authRouter = router({
@@ -85,6 +86,12 @@ export const authRouter = router({
     .mutation(async ({ input, ctx }) => {
       const { visit: guideVisit, mainImageId, drumImageId, flatImageId, ...wingReview } = input;
       const { spotId } = wingReview;
+      if (isClosedSpot(spotId)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This location has closed.",
+        });
+      }
       const userId = ctx.session.user.id;
       const baseImageData = { userId, spotId };
       let images = [

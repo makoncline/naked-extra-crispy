@@ -31,14 +31,14 @@ const RatingContent = ({ spotId }: { spotId: string }) => {
   const startedSpot = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!spot || status === "loading" || userId || startedSpot.current === spotId) return;
+    if (!spot || spot.closed || status === "loading" || userId || startedSpot.current === spotId) return;
     return whenPageVisible(() => {
       startedSpot.current = spotId;
       trackVisit("ratingStart");
     });
   }, [spot, status, userId, spotId]);
 
-  if (isLoading || status === "loading") return <Loading />;
+  if (isLoading) return <Loading />;
   if (!spot) {
     return (
       <div className="mx-auto grid max-w-lg justify-items-start gap-5">
@@ -51,6 +51,16 @@ const RatingContent = ({ spotId }: { spotId: string }) => {
       </div>
     );
   }
+  if (spot.closed) {
+    return (
+      <div className="mx-auto grid max-w-lg justify-items-start gap-5 wrap-anywhere">
+        <h1>{spot.name}</h1>
+        <p>This location has closed. You can still read past ratings.</p>
+        <Link href={`/spots/${spot.id}`} className="font-bold underline">Back to spot</Link>
+      </div>
+    );
+  }
+  if (status === "loading") return <Loading />;
   if (!userId) return <ContributionSignIn spot={{ id: spotId, name: spot.name }} />;
 
   return (

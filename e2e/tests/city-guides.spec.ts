@@ -85,11 +85,25 @@ test("the Denver guide keeps rating order when a distant location resolves", asy
   await stubMaps(page);
   await page.goto("/cities/co/denver");
   await page.getByRole("link", { name: "Show map" }).click();
-  await expect(page.getByRole("button", { name: /Denver/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Denver area/ })).toBeVisible();
   const card = page.getByRole("article");
   await expect(card).toContainText("mi away");
   await expect(card.getByRole("heading")).toHaveText("Cherry Creek Grill");
-  expect(new URL(page.url()).searchParams.get("sortBy")).toBe("rating");
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    filters: JSON.stringify({ city: "Denver area" }), sortBy: "rating",
+  });
+});
+
+test("the NYC guide and map can show only spots with multiple ratings", async ({ page }) => {
+  await stubMaps(page);
+  await page.goto(nyc);
+  await page.getByRole("button", { name: "2+ ratings" }).click();
+  await expect(page.getByText("1 spot · 2 ratings · Highest scores first")).toBeVisible();
+  await expect(page.locator("article h3")).toHaveText(["Hudson House"]);
+  await page.getByRole("link", { name: "Show map" }).click();
+  await expect(page.getByRole("button", { name: /New York City/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2+ ratings" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("article").getByRole("heading")).toHaveText("Hudson House");
 });
 
 test("the NYC map matches the guide and keeps the group through chip changes", async ({ page }) => {
