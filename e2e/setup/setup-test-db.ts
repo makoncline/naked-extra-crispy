@@ -88,19 +88,34 @@ async function seedTestDb() {
     },
   });
 
-  for (const { name, city, state = "NY", lng, ratings } of [
-    { name: "Mile High Pub", city: "Denver", state: "CO", lng: -104.99, ratings: [7] },
-    { name: "Cherry Creek Grill", city: "Denver", state: "CO", lng: -104.95, ratings: [8, 10] },
-    { name: "Lake Wings", city: "Buffalo", lng: -78.876, ratings: [8, 9] },
-    { name: "Lake Tavern", city: "Buffalo", lng: -78.87, ratings: [7] },
-    { name: "Lake Grill", city: "Rochester", lng: -77.61, ratings: [10] },
+  for (const { name, city, state = "NY", lat = 40.75, lng, address, ratings } of [
+    { name: "Mile High Pub", city: "Denver", state: "CO", lat: 39.74, lng: -104.99, ratings: [7] },
+    { name: "Cherry Creek Grill", city: "Denver", state: "CO", lat: 39.74, lng: -104.95, ratings: [8, 10] },
+    { name: "Lake Wings", city: "Buffalo", lat: 42.88, lng: -78.876, ratings: [8, 9] },
+    { name: "Lake Tavern", city: "Buffalo", lat: 42.88, lng: -78.87, ratings: [7] },
+    { name: "Lake Grill", city: "Rochester", lat: 43.16, lng: -77.61, ratings: [10] },
+    { name: "College Pub", city: "Amherst", lat: 42.98, lng: -78.8, ratings: [10] },
+    { name: "Hudson House", city: "New York", lng: -74, ratings: [8, 10] },
+    { name: "Bridge Grill", city: "Brooklyn", lng: -73.99, address: "Bridge Grill, 22 Front St, Brooklyn, NY", ratings: [9] },
+    { name: "Astoria Bar", city: "Queens", lng: -73.92, ratings: [9] },
+    { name: "Ferry Pub", city: "Staten Island", lng: -74.08, ratings: [8] },
+    { name: "Park Diner", city: "Manhattan", lng: -73.98, ratings: [7] },
+    { name: "Court Pub", city: "Bronx", lng: -73.91, ratings: [6] },
+    { name: "Uptown Wings", city: "The Bronx", lng: -73.89, ratings: [5] },
+    { name: "Market Tavern", city: "New York City", lng: -73.97, ratings: [4] },
+    { name: "New Pub", city: "Brooklyn", lng: -73.95, ratings: [] },
+    { name: "New Cafe", city: "New York City", lng: -73.96, ratings: [] },
+    { name: "Prairie Pub", city: "Manhattan", state: "KS", lat: 39.18, lng: -96.57, ratings: [10] },
   ]) {
     const id = name.toLowerCase().replaceAll(" ", "-");
     await prisma.spot.create({
       data: {
         id, name, city, state, userId: user.id,
-        place: { create: { id, name, city, state, lat: city === "Denver" ? 39.74 : city === "Buffalo" ? 42.88 : 43.16, lng } },
-        wings: { create: ratings.map((rating) => ({ userId: user.id, review: name, rating })) },
+        place: { create: { id, name, city, state, lat, lng, address } },
+        wings: { create: ratings.map((rating, index) => ({
+          userId: user.id, review: name, rating,
+          createdAt: new Date(Date.UTC(2022 + index, 5, 1)),
+        })) },
       },
     });
   }

@@ -1,3 +1,4 @@
+import { cityGuideFor, cityGuides, compareByRating } from "@/lib/cityGuides";
 import { getDistance } from "geolib";
 import { useRouter } from "next/router";
 import React from "react";
@@ -80,6 +81,10 @@ export const useSpotSearch = ({
       defaultFilters,
     });
 
+    if (filters.city && router.query.sortBy === "rating" && sortBy === "rating") {
+      nextQueryValues.sortBy = "rating";
+    }
+
     if (isSearchStateQueryChanged(router.query, nextQueryValues)) {
       void router.replace(
         {
@@ -115,7 +120,9 @@ export const useSpotSearch = ({
 
   const filteredSpots = matchingSpots
     .filter((spot) => (filters.state ? spot.state === filters.state : true))
-    .filter((spot) => (filters.city ? spot.city === filters.city : true))
+    .filter((spot) => filters.city === cityGuides.nyc.city
+      ? cityGuideFor(spot) === "nyc"
+      : !filters.city || spot.city === filters.city)
     .filter((spot) => {
       if (!userLocation) {
         return true;
@@ -134,7 +141,7 @@ export const useSpotSearch = ({
     .sort((spotA, spotB) => {
       let result = 0;
       if (sortBy === "rating") {
-        result = spotB.rating - spotA.rating || spotB.numWings - spotA.numWings;
+        result = compareByRating(spotA, spotB);
       } else if (sortBy === "name") {
         result = spotA.name.localeCompare(spotB.name);
       } else if (sortBy === "numWings") {
@@ -154,14 +161,16 @@ export const useSpotSearch = ({
     });
 
   const stateCounts = new Map<string, number>();
+  const cities = new Set<string>();
   for (const spot of matchingSpots) {
     const state = spot.state.trim();
     if (state) stateCounts.set(state, (stateCounts.get(state) ?? 0) + 1);
+    const city = spot.city.trim();
+    if (city && city !== cityGuides.nyc.city) cities.add(city);
+    if (cityGuideFor(spot) === "nyc") cities.add(cityGuides.nyc.city);
   }
   const stateOptions = Array.from(stateCounts.keys()).sort();
-  const cityOptions = Array.from(
-    new Set(matchingSpots.map((spot) => spot.city.trim()).filter(Boolean))
-  ).sort();
+  const cityOptions = Array.from(cities).sort();
 
   const handleChangeName = (value: string) => {
     setEdits((prev) => ({ ...prev, name: value }));

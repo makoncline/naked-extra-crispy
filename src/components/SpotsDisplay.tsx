@@ -60,9 +60,9 @@ export const SpotsDisplay = ({
   );
 };
 
-export const SpotGrid = ({ spots, spotDistancesMap, showAddress }: {
+export const SpotGrid = ({ spots, spotDistancesMap, guide }: {
   spots: RouterOutputs["public"]["getAllSpots"];
-  showAddress?: boolean;
+  guide?: boolean;
   spotDistancesMap?: ReturnType<typeof useSpotSearch>["spotDistancesMap"];
 }) => (
   <div id="results" className="spot-grid">
@@ -77,7 +77,7 @@ export const SpotGrid = ({ spots, spotDistancesMap, showAddress }: {
           />
           {!!spot.numWings && <RatingBadge rating={spot.rating} />}
         </div>
-        <SpotInfo spot={spot} showAddress={showAddress} distance={spotDistancesMap?.[spot.id]?.display} />
+        <SpotInfo spot={spot} guide={guide} distance={spotDistancesMap?.[spot.id]?.display} />
       </article>
     ))}
   </div>

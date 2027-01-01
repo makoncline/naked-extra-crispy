@@ -26,14 +26,13 @@ const MyApp: AppType<{ session: Session | null }> = ({
       <DefaultSeo
         title={siteConfig.title}
         description={siteConfig.description}
-        canonical={env.NEXT_PUBLIC_BASE_URL}
+        additionalLinkTags={[
+          { rel: "icon", type: "image/png", href: "/favicon.png" },
+        ]}
         openGraph={{
           type: "website",
           locale: "en_US",
-          url: env.NEXT_PUBLIC_BASE_URL,
           siteName: siteConfig.title,
-          title: siteConfig.title,
-          description: siteConfig.description,
           images: [
             {
               url: `${env.NEXT_PUBLIC_BASE_URL}/share-logo.webp`,

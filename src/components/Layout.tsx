@@ -1,16 +1,12 @@
 import Link from "next/link";
-import { Header } from "./Header";
+import { cityGuides } from "@/lib/cityGuides";
 import { Navigation } from "./Navigation";
 import { siteConfig } from "../siteConfig";
 
 export const Layout = ({
-  title,
-  description,
   children,
   wide = false,
 }: {
-  title?: string;
-  description?: string;
   children: React.ReactNode;
   wide?: boolean;
 }) => (
@@ -21,7 +17,6 @@ export const Layout = ({
     >
       Skip to main content
     </a>
-    <Header title={title} description={description} />
     <Navigation />
     <main id="main-content" className={wide ? "" : "page-width max-w-4xl py-10"}>
       {children}
@@ -29,7 +24,9 @@ export const Layout = ({
     <footer className="site-footer">
       <div className="page-width flex flex-wrap justify-between gap-2">
         <strong>{siteConfig.title}</strong>
-        <Link className="underline" href="/cities/co/denver">Denver wing guide</Link>
+        {Object.values(cityGuides).map(({ city, path }) => (
+          <Link key={path} className="underline" href={path}>{city} wing guide</Link>
+        ))}
         <span>{siteConfig.description}</span>
       </div>
     </footer>

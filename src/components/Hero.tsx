@@ -1,5 +1,7 @@
 import { ArrowDown, Dices } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
+import { cityGuides } from "@/lib/cityGuides";
 import { useRouter } from "next/router";
 import { siteConfig } from "../siteConfig";
 import { type RouterOutputs } from "../utils/trpc";
@@ -34,6 +36,12 @@ export const Hero = ({
             <Dices aria-hidden="true" /> Wing roulette
           </button>
         </div>
+        <nav className="city-guides" aria-label="Wing guides">
+          <span>Wing guides</span>
+          {Object.values(cityGuides).map(({ path, city }) => (
+            <Link key={path} href={path}>{city}<span className="sr-only"> wing guide</span></Link>
+          ))}
+        </nav>
       </div>
     </section>
   );

@@ -11,5 +11,6 @@ export function DefaultSeo(props: DefaultSeoProps) {
 }
 
 export function NextSeo(props: NextSeoProps) {
-  return <Head>{generateNextSeo(props)}</Head>;
+  const openGraph = { url: props.canonical, ...props.openGraph };
+  return <Head>{generateNextSeo({ ...props, openGraph })}</Head>;
 }

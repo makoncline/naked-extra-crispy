@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { NextSeo } from "@/components/Seo";
 import { Layout } from "../components/Layout";
 import { Button } from "@/components/ui/button";
 
 const Thanks = () => {
   return (
     <Layout>
+      <NextSeo title="Thanks for the feedback" noindex />
       <h1 className="text-3xl font-black">Thanks for the feedback!</h1>
       <div className="h-8" />
       <p>

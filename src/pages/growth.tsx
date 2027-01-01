@@ -1,4 +1,5 @@
 import type { GetServerSidePropsContext, InferGetServerSidePropsType } from "next";
+import { NextSeo } from "@/components/Seo";
 import { Layout } from "@/components/Layout";
 import { getServerAuthSession } from "@/server/common/get-server-auth-session";
 import { prisma } from "@/server/db/client";
@@ -32,7 +33,8 @@ export default function Growth({ groups, newReviewers }: InferGetServerSideProps
   const visits = groups.reduce((total, group) => total + group._count._all, 0);
   const maps = groups.reduce((total, group) => total + group._count.maps, 0);
   return (
-    <Layout title="Guide activity">
+    <Layout>
+      <NextSeo title="Guide activity" noindex />
       <h1>Last 7 days</h1>
       <p className="my-5 text-xl font-bold">
         {maps} of {visits} visits opened Google Maps · {newReviewers} first-time reviewers

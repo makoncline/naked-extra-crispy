@@ -160,6 +160,29 @@
   margin-top: 1.2rem;
 }
 
+.city-guides {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-top: .75rem;
+  font-weight: 750;
+}
+
+.city-guides > span {
+  font: 400 1.05rem/1 var(--display);
+  text-transform: uppercase;
+  transform: skew(-6deg);
+}
+
+.city-guides a {
+  padding-block: .65rem;
+  text-decoration: underline 3px var(--hot);
+  text-underline-offset: .22em;
+}
+
+.city-guides a:hover { text-decoration-color: var(--ink); }
+
 .punch {
   display: inline-flex;
   gap: .5em;
@@ -233,6 +256,12 @@
 @media (max-width: 23rem) {
   .sign-in svg, .brand img { display: none; }
   .punch { padding-inline: .53em; }
+}
+
+@media (max-width: 340px) {
+  .poster-actions, .city-guides { flex-wrap: wrap; }
+  .city-guides { row-gap: 0; }
+  .city-guides > span { flex-basis: 100%; }
 }
 
 .directory-title, .directory-title > :is(a,button), .spot-actions, .spot-info a, .rating, .photo-controls {
