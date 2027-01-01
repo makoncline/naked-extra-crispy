@@ -88,9 +88,19 @@ function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?
   );
 }
 
+type Report = InferGetServerSidePropsType<typeof getServerSideProps>;
+
+function timingLabel(timing: NonNullable<Report["untaggedTiming"]>) {
+  const { visits, clusteredVisits, clusteredUnengaged, clusters, largestCluster } = timing;
+  if (visits < 3) return `${visits} untagged ${visits === 1 ? "visit" : "visits"} · Too few to check for groups.`;
+  if (!clusters) return `0 of ${visits} untagged visits started in groups.`;
+  return `${clusteredVisits} of ${visits} untagged visits started in ${clusters} ${clusters === 1 ? "group" : "groups"} · ` +
+    `${clusteredUnengaged} of those had no recorded engagement · Largest group had ${largestCluster} visits`;
+}
+
 export default function Growth({
-  days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers, allTimeAccounts, accountYears,
-}: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  days, placements, otherTraffic, untaggedTiming, totals, sharedLinkVisits, newReviewers, allTimeAccounts, accountYears,
+}: Report) {
   const unknown = accountYears.find(row => row.year === null)?.googleLinked ?? 0;
   return (
     <Layout>
@@ -201,7 +211,8 @@ export default function Growth({
         <div className="grid max-w-prose gap-2">
           <p>A visit is one session that started in this period. Each action counts once per session. We exclude signed-in admins and the exact campaign tag <code>smoke</code>.</p>
           <p>Each tag combines all landing pages and sources. Direct includes visits from apps that hide the referral source. Older visits have an unknown source and lack engagement and share data.</p>
-          <p>Engaged means someone chose a spot, guide, review or map, or took another action after landing. Google Maps and directions show intent only.</p>
+          <p>Engaged means someone chose a spot, guide, review or map, or took another tracked action after landing. We do not count a visit as engaged if someone only views more photos or returns to Spots, Ratings or Home. Google Maps and directions show intent only.</p>
+          <p>We group 3 or more untagged visits when each starts within 60 seconds of the previous start. Groups show timing only. Several people can arrive together. One person opening several tabs or an automated service can also produce a group.</p>
           <p>Shares count successful handoffs to a share app or link copies. We cannot tell how many people received a link. Visits tagged <code>share-guide</code> or <code>share-spot</code> count separately.</p>
           <p>Started includes visits that stopped at sign-in. The form requires sign-in. We count first-time reviewers by each non-admin account’s earliest remaining rating across the site.</p>
           <p>All-time counts include each existing non-admin account once. We estimate creation years only for Google-linked accounts. The 7-day and 28-day filters apply only to visits and first-time reviewers.</p>
@@ -221,6 +232,7 @@ export default function Growth({
       {otherTraffic.length > 0 && (
         <section className="mt-5">
           <h2 className="mb-2 font-[family-name:var(--display)] text-xl uppercase">Shared links and untagged visits</h2>
+          {untaggedTiming && untaggedTiming.visits > 0 && <p className="mb-3 text-sm">{timingLabel(untaggedTiming)}</p>}
           {otherTraffic.map((entry) => (
             <CampaignRow key={entry.campaign} entry={entry} />
           ))}

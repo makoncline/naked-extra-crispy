@@ -28,6 +28,9 @@ test("the report combines placements, separates shared links and dates each revi
     expect(empty.totals).toMatchObject({ spotStart: 0, spotSaved: 0 });
     expect(empty.placements).toEqual([]);
     expect(empty.otherTraffic).toEqual([]);
+    expect(empty.untaggedTiming).toEqual({
+      visits: 0, clusteredVisits: 0, clusteredUnengaged: 0, clusters: 0, largestCluster: 0,
+    });
     expect(empty.allTimeAccounts).toEqual({
       googleLinked: 0, rated: 0, spotOnly: 0, neither: 0, unlinked: 0, unlinkedRated: 0,
     });
@@ -117,6 +120,50 @@ test("the report combines placements, separates shared links and dates each revi
     expect(month.placements[0]?.counts.visits).toBe(5);
     expect(month.placements[0]?.sources).toContainEqual(expect.objectContaining({ source: "unknown" }));
     expect(month.otherTraffic.map(entry => entry.campaign).sort()).toEqual(["share-guide", "share-spot", "untagged"]);
+  } finally {
+    await prisma.$disconnect();
+  }
+});
+
+test("untagged timing groups consecutive starts across midnight and sources within the report period", async () => {
+  const prisma = new PrismaClient({ adapter: new PrismaLibSql({ url: ":memory:" }) });
+  const now = Date.parse("2027-01-01T00:01:00Z");
+  const weekAgo = now - 7 * 86_400_000;
+  const monthAgo = now - 28 * 86_400_000;
+  try {
+    await createTables(prisma);
+    await prisma.$executeRaw`
+      INSERT INTO GuideVisit (createdAt, landing, source, campaign, engaged) VALUES
+        (${monthAgo - 1000}, 'home', 'direct', 'untagged', NULL),
+        (${monthAgo}, 'home', 'direct', 'untagged', NULL),
+        (${weekAgo - 1000}, 'home', 'direct', 'untagged', NULL),
+        (${weekAgo}, 'home', 'direct', 'untagged', NULL),
+        (${weekAgo + 1000}, 'home', 'direct', 'untagged', ${now}),
+        (${now + 1000}, 'home', 'direct', 'untagged', NULL),
+        (${now}, 'home', 'direct', 'untagged', NULL),
+        (${now - 90_000}, 'spot', 'direct', 'share-spot', ${now}),
+        (${now - 90_000}, 'spot', 'direct', 'flyer', NULL)`;
+    expect((await growthReport(prisma, 7, now)).untaggedTiming).toEqual({
+      visits: 3, clusteredVisits: 0, clusteredUnengaged: 0, clusters: 0, largestCluster: 0,
+    });
+
+    await prisma.$executeRaw`
+      INSERT INTO GuideVisit (createdAt, landing, source, campaign, engaged) VALUES
+        ('2027-01-01 00:00:00', 'spot', 'google', 'untagged', ${now}),
+        (${now - 180_001}, 'home', 'direct', 'untagged', NULL),
+        ('2026-12-31T23:59:00Z', 'denver', 'reddit', 'untagged', NULL),
+        ('2026-12-31T23:57:59.999Z', 'spot', 'direct', 'untagged', ${now}),
+        (${now - 240_001}, 'home', 'direct', 'untagged', NULL),
+        (${now - 300_001}, 'home', 'direct', 'untagged', NULL)`;
+    const week = await growthReport(prisma, 7, now);
+    expect(week.untaggedTiming).toEqual({
+      visits: 9, clusteredVisits: 7, clusteredUnengaged: 5, clusters: 2, largestCluster: 4,
+    });
+    expect(week.totals).toMatchObject({ visits: 11, engaged: 4 });
+    expect(week.otherTraffic.find(row => row.campaign === "untagged")?.counts).toMatchObject({ visits: 9, engaged: 3 });
+    expect((await growthReport(prisma, 28, now)).untaggedTiming).toEqual({
+      visits: 11, clusteredVisits: 10, clusteredUnengaged: 7, clusters: 3, largestCluster: 4,
+    });
   } finally {
     await prisma.$disconnect();
   }
