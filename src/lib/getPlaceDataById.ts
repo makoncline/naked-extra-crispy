@@ -12,7 +12,7 @@ export type GoogleMapsPlaceData = {
 export const getPlaceGeoDataById = async (
   placeId: string
 ): Promise<GoogleMapsPlaceData> => {
-  const geocode = await getGeocode({ placeId: placeId });
+  const geocode = await getGeocode({ placeId });
   const result = geocode[0];
   if (!result) throw new Error(`No result found for placeId: ${placeId}`);
   const { address_components: addressComponents, formatted_address } = result;
@@ -24,9 +24,16 @@ export const getPlaceGeoDataById = async (
       component.types.includes("sublocality") ||
       component.types.includes("locality")
   )?.long_name;
-  if (!state) throw new Error(`No state found for placeId: ${placeId}`);
-  if (!city) throw new Error(`No city found for placeId: ${placeId}`);
+  if (!state || !/^[A-Z]{2}$/.test(state)) {
+    throw new Error(`Invalid state for placeId: ${placeId}`);
+  }
+  if (!city?.trim() || !formatted_address?.trim()) {
+    throw new Error(`Incomplete address for placeId: ${placeId}`);
+  }
   const { lat, lng } = getLatLng(result);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    throw new Error(`Invalid coordinates for placeId: ${placeId}`);
+  }
   return {
     placeId,
     state,
