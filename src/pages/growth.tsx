@@ -19,10 +19,12 @@ export async function getServerSideProps({ req, res, query }: GetServerSideProps
 
 const discovery = ["visits", "engaged", "maps", "shares"] as const;
 const ratings = ["started", "form", "photo", "saved"] as const;
-const allSteps = [...discovery, ...ratings];
+const restaurants = ["spotStart", "spotSaved"] as const;
+const allSteps = [...discovery, ...ratings, ...restaurants];
 const labels = {
   visits: "Visits", engaged: "Engaged", maps: "Maps", shares: "Shares",
   started: "Started", form: "Signed-in form", photo: "Photo uploaded", saved: "Saved",
+  spotStart: "Add spot opened", spotSaved: "New spot saved",
 };
 
 function Metrics({ counts, steps, compact = false }: {
@@ -30,10 +32,11 @@ function Metrics({ counts, steps, compact = false }: {
   steps: readonly (keyof Counts)[];
   compact?: boolean;
 }) {
+  const restaurantLayout = compact ? "col-span-2 items-center justify-center gap-2 md:col-span-4" : "col-span-2 flex-col";
   return (
     <dl className={`grid grid-cols-4 gap-y-3 text-center tabular-nums ${compact ? "md:grid-cols-8" : ""}`}>
       {steps.map((step) => (
-        <div key={step} className="flex flex-col px-0.5">
+        <div key={step} className={`flex px-0.5 ${step === "spotStart" || step === "spotSaved" ? restaurantLayout : "flex-col"}`}>
           <dt className="text-sm leading-tight font-semibold text-balance">{labels[step]}</dt>
           <dd className={compact ? "order-first text-xl font-bold" : "order-first font-[family-name:var(--display)] text-4xl"}>
             {counts[step]}
@@ -45,6 +48,7 @@ function Metrics({ counts, steps, compact = false }: {
 }
 
 function reportLabel(value: string) {
+  if (value === "addSpot") return "Add a spot";
   if (value === "nyc") return "NYC";
   if (value === "ai") return "AI";
   if (value === "duckduckgo") return "DuckDuckGo";
@@ -114,16 +118,23 @@ export default function Growth({
         </p>
       )}
 
-      <div className="my-5 grid divide-y-2 rounded-lg border-2 bg-card shadow-[3px_3px_var(--ink)] md:grid-cols-2 md:divide-x-2 md:divide-y-0">
+      <div className="my-5 grid rounded-lg border-2 bg-card shadow-[3px_3px_var(--ink)] md:grid-cols-2">
         <section className="py-4">
           <h2 className="mb-3 px-4 font-[family-name:var(--display)] text-2xl uppercase">Dinner discovery</h2>
           <Metrics counts={totals} steps={discovery} />
           <p className="mt-3 flex items-center justify-between gap-2 px-4 text-sm">Visits with a shared link tag <strong className="text-lg">{sharedLinkVisits}</strong></p>
         </section>
-        <section className="py-4">
+        <section className="border-t-2 py-4 md:border-t-0 md:border-l-2">
           <h2 className="mb-3 px-4 font-[family-name:var(--display)] text-2xl uppercase">Rating attempts</h2>
           <Metrics counts={totals} steps={ratings} />
           <p className="mt-3 flex items-center justify-between gap-2 px-4 text-sm">First-time reviewers sitewide <strong className="text-lg">{newReviewers}</strong></p>
+        </section>
+        <section aria-labelledby="restaurants" className="grid items-center gap-y-3 border-t-2 py-4 md:col-span-2 md:grid-cols-2">
+          <div className="px-4">
+            <h2 id="restaurants" className="font-[family-name:var(--display)] text-2xl uppercase">Restaurants</h2>
+            <p className="mt-1 text-sm">Tracking began Jan 1, 2027. We count each step once per session. Saves exclude redirects to existing spots. Earlier visits have no restaurant data.</p>
+          </div>
+          <Metrics counts={totals} steps={restaurants} />
         </section>
       </div>
 

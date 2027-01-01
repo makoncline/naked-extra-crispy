@@ -4,6 +4,7 @@ import { siteConfig } from "../siteConfig";
 const emptyCounts = {
   visits: 0, engaged: 0, maps: 0, shares: 0,
   started: 0, form: 0, photo: 0, saved: 0,
+  spotStart: 0, spotSaved: 0,
 };
 export type Counts = typeof emptyCounts;
 type Group = { landing: string; source: string; campaign: string } & Record<keyof Counts, bigint>;
@@ -83,7 +84,8 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
     prisma.$queryRaw<Group[]>`
       SELECT landing, source, campaign,
              count(*) AS visits, count(engaged) AS engaged, count(maps) AS maps, count(share) AS shares,
-             count(ratingStart) AS started, count(formView) AS form, count(photo) AS photo, count(saved) AS saved
+             count(ratingStart) AS started, count(formView) AS form, count(photo) AS photo, count(saved) AS saved,
+             count(spotStart) AS spotStart, count(spotSaved) AS spotSaved
       FROM GuideVisit
       WHERE campaign <> 'smoke' AND ${createdSeconds} BETWEEN ${start} AND ${end}
       GROUP BY landing, source, campaign

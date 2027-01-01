@@ -73,9 +73,9 @@ export const authRouter = router({
     return ctx.session;
   }),
   createSpot: protectedProcedure
-    .input(addSpotInputSchema)
+    .input(addSpotInputSchema.extend({ visit: visit.optional() }))
     .mutation(async ({ input, ctx }) => {
-      const { placeId, ...details } = input;
+      const { placeId, visit: guideVisit, ...details } = input;
       if (!placeId || placeId !== placeId.trim() || placeId.startsWith("archived:")) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid place ID." });
       }
@@ -132,6 +132,13 @@ export const authRouter = router({
 
       if (spot) {
         void sendEmail({ spot, user: spot.user, address: place.address });
+        if (guideVisit && process.env.VERCEL_ENV !== "preview" && !siteConfig.adminUserIds.includes(ctx.session.user.id)) {
+          try {
+            await recordVisit(ctx.prisma, guideVisit, "spotSaved");
+          } catch {
+            console.error("Could not count saved spot");
+          }
+        }
         await revalidatePublicPages(ctx.revalidate);
         return { id: spot.id };
       }
