@@ -13,6 +13,8 @@ export default defineNextConfig({
   reactStrictMode: true,
   experimental: {
     scrollRestoration: true,
+    // Parallel build workers can time out when they open the same SQLite test database.
+    ...(env.TURSO_DATABASE_URL === "file:./test.db" ? { cpus: 1 } : {}),
   },
   images: {
     remotePatterns: [

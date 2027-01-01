@@ -26,6 +26,14 @@ async function verifyDatabaseSetup() {
 }
 
 async function setupTestDatabase() {
+  try {
+    await resetTestDatabase();
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+async function resetTestDatabase() {
   console.log("🔄 Setting up test database...");
 
   for (const suffix of ["", "-wal", "-shm", "-journal"]) {
@@ -166,11 +174,10 @@ if (require.main === module) {
   setupTestDatabase()
     .then(() => {
       console.log("✅ Test database setup complete");
-      process.exit(0);
     })
     .catch((error) => {
       console.error("❌ Test database setup failed:", error);
-      process.exit(1);
+      process.exitCode = 1;
     });
 }
 
