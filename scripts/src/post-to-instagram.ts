@@ -45,47 +45,46 @@ const main = async () => {
   try {
     const postData = await getPostData();
 
+    if (!postData) {
+      console.log("No ratings to publish.");
+      return;
+    }
     const { lat, lng, name, caption, images, id } = postData;
     const imageUrls = [images.main, images.drum, images.flat].filter(
       Boolean
     ) as string[];
     const photoArrayBuffers = await Promise.all(
-      imageUrls.map((url) => fetch(url).then((res) => res.arrayBuffer()))
+      imageUrls.map(async (url) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Could not load photo (HTTP ${response.status}).`);
+        return response.arrayBuffer();
+      })
     );
     const photoBuffers = photoArrayBuffers.map((buffer) => Buffer.from(buffer));
     const albumPhotoItems = photoBuffers.map((buffer) => ({ file: buffer }));
 
     await loginToInstagram();
     const location = await getLocation(lat, lng, name);
-    let result;
+
     if (albumPhotoItems.length === 1) {
       const publishPhotoOptions = {
         file: albumPhotoItems[0]?.file!,
         caption,
         location,
       };
-      console.log("publishing photo", publishPhotoOptions);
-      result = await ig.publish.photo(publishPhotoOptions);
-      console.log("ig publish photo", result);
+      await ig.publish.photo(publishPhotoOptions);
     } else {
-      const postAlbumOptions = {
-        items: albumPhotoItems,
-        caption,
-        location,
-      };
-      console.log("publishing album", postAlbumOptions);
-      result = await ig.publish.album({
+      await ig.publish.album({
         items: albumPhotoItems,
         caption,
         location,
       });
-      console.log("ig publish album", result);
     }
     await markPosted(id);
 
     notify("IG Post Success!", `${NAKED_EXTRA_CRISPY_URL}/wings/${id}`);
   } catch (e) {
-    console.log("~error", e);
+    process.exitCode = 1;
     const message = getErrorMessage(e);
     console.error(message);
     notify("IG Post Error!", message);
@@ -130,19 +129,19 @@ const loginToInstagram = async () => {
 
 const getPostData = async () => {
   console.log("getting post data...");
-  const data = await fetch(`${GET_POST_DATA_URL}?type=${POST_TYPE}`, {
+  const response = await fetch(`${GET_POST_DATA_URL}?type=${POST_TYPE}`, {
     method: "GET",
     headers: {
       Authorization: `${env.NAKEDEXTRACRISPY_AUTH_KEY}`,
     },
-  }).then((res) => res.json());
-  console.log("post data", data);
-  return postDataSchema.parse(data);
+  });
+  if (!response.ok) throw new Error(`Could not load the next rating (HTTP ${response.status}).`);
+  return postDataSchema.nullable().parse(await response.json());
 };
 
 const markPosted = async (wingId: string) => {
   console.log("marking posted...");
-  const data = await fetch(
+  const response = await fetch(
     `${MARK_POSTED_URL}?type=${POST_TYPE}&wingId=${wingId}`,
     {
       method: "POST",
@@ -150,9 +149,11 @@ const markPosted = async (wingId: string) => {
         Authorization: `${env.NAKEDEXTRACRISPY_AUTH_KEY}`,
       },
     }
-  ).then((res) => res.json());
-
-  console.log("mark posted", data);
+  );
+  if (!response.ok || (await response.json())?.success !== true) {
+    throw new Error(`Published rating ${wingId} but could not record it. Check before retrying.`);
+  }
+  console.log("Published and recorded rating", wingId);
 };
 
 const getErrorMessage = (error: unknown) => {

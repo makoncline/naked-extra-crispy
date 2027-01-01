@@ -33,6 +33,8 @@ jobs:
       - name: Compile TypeScript for post-to-instagram script
         working-directory: ./scripts
         run: pnpm run build:post-to-instagram
+      - name: Test Instagram job status
+        run: node --test scripts/post-to-instagram.test.mjs
       - name: Run post-to-instagram script
         env:
           EMAILS_ENABLED: "true"

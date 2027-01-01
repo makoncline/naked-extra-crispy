@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.15.0",
   "scripts": {
     "dev": "./scripts/dev.sh",
-    "build": "next build",
+    "build": "next build && node scripts/migrate-guide-visits.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "dotenv -e scripts/typegen.env -- next typegen && tsc --noEmit --incremental false",
@@ -42,6 +42,7 @@
     "embla-carousel-react": "^8.6.0",
     "geolib": "^3.3.3",
     "input-otp": "^1.4.2",
+    "isbot": "^5.2.11",
     "lucide-react": "^0.576.0",
     "next": "16.4.6",
     "next-auth": "^4.24.15",

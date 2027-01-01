@@ -1,3 +1,4 @@
+import { trackVisit } from "@/lib/guideVisit";
 import Link from "next/link";
 import React from "react";
 import { useRouter } from "next/router";
@@ -142,6 +143,7 @@ export const WingsDisplay = ({
                   <div className="mt-2 flex items-center gap-2 text-muted-foreground">
                     {wing.spot.place && (
                       <a
+                        onClick={() => trackVisit("maps")}
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(wing.spot.place.name)}&query_place_id=${wing.spot.place.id}`}
                         target="_blank"
                         rel="noreferrer"

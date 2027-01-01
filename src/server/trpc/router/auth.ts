@@ -1,3 +1,5 @@
+import { visit } from "../../../lib/guideVisit";
+import { siteConfig } from "../../../siteConfig";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
@@ -73,13 +75,14 @@ export const authRouter = router({
         spotId: z.string(),
         review: z.string(),
         rating: z.number().positive().min(1).max(10),
+        visit: visit.optional(),
         mainImageId: z.string(),
         drumImageId: z.string().nullable(),
         flatImageId: z.string().nullable(),
       })
     )
     .mutation(async ({ input, ctx }) => {
-      const { mainImageId, drumImageId, flatImageId, ...wingReview } = input;
+      const { visit: guideVisit, mainImageId, drumImageId, flatImageId, ...wingReview } = input;
       const { spotId } = wingReview;
       const userId = ctx.session.user.id;
       const baseImageData = { userId, spotId };
@@ -141,6 +144,14 @@ export const authRouter = router({
         },
       });
       void sendEmail({ spot: wing.spot, user: wing.user, wing });
+      if (guideVisit && process.env.VERCEL_ENV !== "preview" && !siteConfig.adminUserIds.includes(userId)) {
+        const saved = new Date();
+        await ctx.prisma.guideVisit.upsert({
+          where: { id: guideVisit.id },
+          create: { ...guideVisit, ratingStart: saved, formView: saved, saved },
+          update: { saved },
+        }).catch(() => console.error("Could not count saved rating"));
+      }
       return wing;
     }),
   deleteWing: protectedProcedure

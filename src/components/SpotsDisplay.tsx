@@ -49,21 +49,7 @@ export const SpotsDisplay = ({
         </div>
       )}
       <ScrollToElement id="search" />
-      <div id="results" className="spot-grid">
-        {filteredSpots.map((spot) => (
-          <article key={spot.id} id={spot.id} className="spot">
-            <div className="relative">
-              <ImageDisplay
-                imageKeys={spot.images.map((image) => image.key)}
-                name={spot.name}
-                spotId={spot.id}
-              />
-              {!!spot.numWings && <RatingBadge rating={spot.rating} />}
-            </div>
-            <SpotInfo spot={spot} distance={spotDistancesMap?.[spot.id]?.display} />
-          </article>
-        ))}
-      </div>
+      <SpotGrid spots={filteredSpots} spotDistancesMap={spotDistancesMap} />
       {!numFilteredSpots && (
         <div className="grid justify-items-start gap-4">
           <p>No wing spots match this search.</p>
@@ -73,3 +59,26 @@ export const SpotsDisplay = ({
     </section>
   );
 };
+
+export const SpotGrid = ({ spots, spotDistancesMap, showAddress }: {
+  spots: RouterOutputs["public"]["getAllSpots"];
+  showAddress?: boolean;
+  spotDistancesMap?: ReturnType<typeof useSpotSearch>["spotDistancesMap"];
+}) => (
+  <div id="results" className="spot-grid">
+    {spots.map((spot, index) => (
+      <article key={spot.id} id={spot.id} className="spot">
+        <div className="relative">
+          <ImageDisplay
+            imageKeys={spot.images.map((image) => image.key)}
+            name={spot.name}
+            spotId={spot.id}
+            priority={index === 0}
+          />
+          {!!spot.numWings && <RatingBadge rating={spot.rating} />}
+        </div>
+        <SpotInfo spot={spot} showAddress={showAddress} distance={spotDistancesMap?.[spot.id]?.display} />
+      </article>
+    ))}
+  </div>
+);

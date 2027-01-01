@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { trackVisit } from "@/lib/guideVisit";
 import { NextPage, GetServerSidePropsContext } from "next";
 import { useSession, signIn } from "next-auth/react";
 import { useRouter } from "next/router";
@@ -11,14 +13,13 @@ const AddWing: NextPage<{ spotId: string }> = ({ spotId }) => {
   const { data: spot } = trpc.public.getSpotName.useQuery({ spotId });
   const { data: session, status } = useSession();
   const isLoading = status === "loading" || !spot;
-  if (isLoading) {
-    return <Loading />;
-  }
   const userId = session?.user?.id;
-  if (!userId) {
+  useEffect(() => {
+    if (isLoading || userId) return;
+    trackVisit("ratingStart");
     void signIn("google");
-    return null;
-  }
+  }, [isLoading, userId]);
+  if (isLoading || !userId) return <Loading />;
   return (
     <Layout>
       <h1 className="text-3xl font-black">{spot.name}</h1>

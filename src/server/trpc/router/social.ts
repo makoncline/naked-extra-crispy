@@ -59,12 +59,7 @@ export const socialRouter = router({
           createdAt: "asc",
         },
       });
-      if (!wing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "No nextPostData found.",
-        });
-      }
+      if (!wing) return null;
       const mainImage = wing.images.find((image) => image.type === "main");
       if (!mainImage) {
         throw new TRPCError({

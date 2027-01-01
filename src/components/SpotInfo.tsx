@@ -1,3 +1,4 @@
+import { trackVisit } from "@/lib/guideVisit";
 import Link from "next/link";
 import { ArrowUpRight, MapPin, Plus } from "lucide-react";
 import { type RouterOutputs } from "../utils/trpc";
@@ -7,9 +8,11 @@ type Spot = RouterOutputs["public"]["getAllSpots"][number];
 export const SpotInfo = ({
   spot,
   distance,
+  showAddress,
 }: {
   spot: Spot;
   distance?: string;
+  showAddress?: boolean;
 }) => {
   const { name, id, city, state, place, numWings } = spot;
   const location = [city, state, distance].filter(Boolean).join(", ");
@@ -23,12 +26,13 @@ export const SpotInfo = ({
       </h3>
       {place ? (
         <a
+          onClick={() => trackVisit("maps")}
           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}&query_place_id=${place.id}`}
           target="_blank"
           rel="noreferrer"
           aria-label={`Open ${name} in Google Maps, ${location}`}
         >
-          <MapPin size={16} /> {location}
+          <MapPin size={16} /> {showAddress ? place.address?.split(",")[0] || "Open in Google Maps" : location}
         </a>
       ) : <span>{location}</span>}
       <div className="spot-actions">

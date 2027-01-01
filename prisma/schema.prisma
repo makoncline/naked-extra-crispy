@@ -115,3 +115,17 @@ model VerificationToken {
 
   @@unique([identifier, token])
 }
+
+model GuideVisit {
+  id          String   @id
+  createdAt   DateTime @default(now())
+  campaign    String
+  landing     String
+  maps        DateTime?
+  ratingStart DateTime?
+  formView    DateTime?
+  photo       DateTime?
+  saved       DateTime?
+
+  @@index([createdAt])
+}

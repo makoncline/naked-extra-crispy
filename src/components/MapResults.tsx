@@ -1,3 +1,4 @@
+import { trackVisit } from "@/lib/guideVisit";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -94,7 +95,7 @@ export function MapSpotCard({
             {numWings ? "Read ratings" : "Add rating"}
           </Link>
           {destination && (
-            <a href={`https://www.google.com/maps/dir/?${destination}`} target="_blank" rel="noreferrer">
+            <a onClick={() => trackVisit("maps")} href={`https://www.google.com/maps/dir/?${destination}`} target="_blank" rel="noreferrer">
               <Navigation size={16} aria-hidden="true" /> Directions
             </a>
           )}

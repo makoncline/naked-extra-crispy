@@ -88,16 +88,18 @@ async function seedTestDb() {
     },
   });
 
-  for (const { name, city, lng, ratings } of [
+  for (const { name, city, state = "NY", lng, ratings } of [
+    { name: "Mile High Pub", city: "Denver", state: "CO", lng: -104.99, ratings: [7] },
+    { name: "Cherry Creek Grill", city: "Denver", state: "CO", lng: -104.95, ratings: [8, 10] },
     { name: "Lake Wings", city: "Buffalo", lng: -78.876, ratings: [8, 9] },
     { name: "Lake Tavern", city: "Buffalo", lng: -78.87, ratings: [7] },
     { name: "Lake Grill", city: "Rochester", lng: -77.61, ratings: [10] },
   ]) {
-    const id = name.toLowerCase().replace(" ", "-");
+    const id = name.toLowerCase().replaceAll(" ", "-");
     await prisma.spot.create({
       data: {
-        id, name, city, state: "NY", userId: user.id,
-        place: { create: { id, name, city, state: "NY", lat: city === "Buffalo" ? 42.88 : 43.16, lng } },
+        id, name, city, state, userId: user.id,
+        place: { create: { id, name, city, state, lat: city === "Denver" ? 39.74 : city === "Buffalo" ? 42.88 : 43.16, lng } },
         wings: { create: ratings.map((rating) => ({ userId: user.id, review: name, rating })) },
       },
     });

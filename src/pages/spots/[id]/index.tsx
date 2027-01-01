@@ -1,3 +1,4 @@
+import { trackVisit } from "@/lib/guideVisit";
 import type {
   GetStaticPaths,
   GetStaticPropsContext,
@@ -99,7 +100,12 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         }))}
         servesCuisine={["Chicken Wings", "Buffalo Wings"]}
       />
-      <Layout title={`${name} - Naked Extra Crispy`}>
+      <Layout title={title} description={description}>
+        {spot.city === "Denver" && spot.state === "CO" && (
+          <Link href="/cities/co/denver" className="mb-4 inline-block font-bold underline">
+            All Denver wing spots
+          </Link>
+        )}
         <h1>{spot.name}</h1>
         <div className="h-8" />
         <Card>
@@ -111,6 +117,7 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
             <div className="grid gap-5">
               {spot.place ? (
                 <a
+                  onClick={() => trackVisit("maps")}
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.place.name)}&query_place_id=${spot.place.id}`}
                   target="_blank"
                   rel="noreferrer"

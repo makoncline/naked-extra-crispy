@@ -1,0 +1,85 @@
+import { devices, expect, test } from "@playwright/test";
+import { createTestSession } from "../setup/setup";
+import { siteConfig } from "../../src/siteConfig";
+
+test.use({ userAgent: devices["Pixel 5"].userAgent });
+
+test("the homepage HTML includes the Search Console verification tag", async ({ request }) => {
+  const home = await request.get("/");
+  expect((await home.text()).split("</head>")[0]).toContain(
+    '<meta name="google-site-verification" content="xfpqBD3U29mpKqPf2a4H7tJuUzo3sHQ1JH4YEZ9X0P8"'
+  );
+});
+
+test("a tagged Denver visit counts Maps and a saved rating once in the private report", async ({
+  page, context, baseURL, request,
+}) => {
+  const campaign = "smoke-" + Date.now();
+  const guide = "/cities/co/denver";
+  const signIn = async (id: string) => context.addCookies([{
+    name: "next-auth.session-token", value: await createTestSession(id), url: baseURL,
+  }]);
+  expect((await request.get("/growth")).status()).toBe(404);
+  expect(await (await request.get("/sitemap.xml")).text()).toContain(guide);
+  await context.route("https://www.google.com/maps/**", (route) => route.fulfill({ body: "Map" }));
+  await page.route("https://api.cloudinary.com/v1_1/**/image/upload", (route) =>
+    route.fulfill({ json: { public_id: "mock-main-image-id" } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(guide + "?c=" + campaign);
+  await expect(page).toHaveTitle(/Best wings in Denver/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + guide);
+  await expect(page.locator("article h3")).toHaveText(["Cherry Creek Grill", "Mile High Pub"]);
+  const counts = await page.locator("article .spot-actions a:first-child").allTextContents();
+  const total = counts.reduce((sum, label) => sum + parseInt(label, 10), 0);
+  await expect(page.getByText(`2 spots · ${total} ratings · Highest scores first`)).toBeVisible();
+  await page.reload();
+  const card = page.getByRole("article").first();
+  for (let click = 0; click < 2; click++) {
+    const popup = page.waitForEvent("popup");
+    await card.getByRole("link", { name: /Google Maps/ }).click();
+    await (await popup).close();
+  }
+  await card.getByRole("link", { name: "Cherry Creek Grill", exact: true }).click();
+  await expect(page.getByRole("link", { name: "All Denver wing spots" })).toHaveAttribute("href", guide);
+  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
+  await page.getByRole("link", { name: "Add rating" }).click();
+  await page.waitForURL("https://accounts.google.com/**");
+  await signIn(campaign);
+  await page.goto("/spots/cherry-creek-grill/addWing");
+  await page.getByRole("button", { name: "Rate 8 out of 10" }).click();
+  await page.locator("input#main").setInputFiles("public/mainWing.webp");
+  await page.getByRole("button", { name: "Looks Good!" }).click();
+  await expect(page.locator('input[name="mainImageId"]')).toHaveValue("mock-main-image-id");
+  await page.clock.setFixedTime(new Date(Date.now() + 31 * 60_000));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page).toHaveURL(/\/spots\/cherry-creek-grill$/);
+  expect((await page.request.get("/growth")).status()).toBe(404);
+  const headers = { "sec-fetch-site": "same-origin" };
+  const entry = { id: crypto.randomUUID(), campaign: "bot-" + campaign, landing: "denver" };
+  const bot = await request.post("/api/visits", {
+    headers: { ...headers, "user-agent": "Googlebot/2.1" },
+    data: { ...entry, event: "visit" },
+  });
+  expect(bot.status()).toBe(204);
+  const fakeSave = await request.post("/api/visits", {
+    headers: { ...headers, "user-agent": devices["Pixel 5"].userAgent },
+    data: { ...entry, event: "saved" },
+  });
+  expect(fakeSave.status()).toBe(400);
+  // A retry keeps the original campaign only if the smoke visit was stored.
+  for (const tag of ["smoke", "retry-" + campaign]) {
+    const smoke = await request.post("/api/visits", {
+      headers: { ...headers, "user-agent": devices["Pixel 5"].userAgent },
+      data: { ...entry, campaign: tag, event: "maps" },
+    });
+    expect(smoke.status()).toBe(204);
+  }
+  await signIn(siteConfig.adminUserIds[0]!);
+  await page.goto(guide + "?c=admin-" + campaign);
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: "Guide activity" }).click();
+  await expect(page).toHaveURL(/\/growth$/);
+  await expect(page.getByRole("cell", { name: "smoke", exact: true })).toHaveCount(0);
+  const row = page.getByRole("row").filter({ hasText: campaign });
+  await expect(row.getByRole("cell")).toHaveText(["denver", campaign, "1", "1", "100%", "1", "1", "1", "1"]);
+});

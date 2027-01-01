@@ -207,3 +207,15 @@ async function setupOtherUserSessionDatabase() {
 }
 
 export { setupDatabase, setupOtherUserSessionDatabase };
+
+export async function createTestSession(userId: string) {
+  await createTestDatabase();
+  const session = await prisma.session.create({
+    data: {
+      user: { connectOrCreate: { where: { id: userId }, create: { id: userId } } },
+      sessionToken: createId("test-session"),
+      expires: new Date(Date.now() + 3600_000),
+    },
+  });
+  return session.sessionToken;
+}

@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { trackVisit } from "@/lib/guideVisit";
 import { type AppType } from "next/app";
 import { type Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
@@ -15,6 +17,10 @@ const MyApp: AppType<{ session: Session | null }> = ({
   Component,
   pageProps: { session, ...pageProps },
 }) => {
+  useEffect(() => {
+    if (window.location.pathname !== "/growth") trackVisit("visit");
+  }, [Component]);
+
   return (
     <>
       <DefaultSeo
@@ -23,7 +29,7 @@ const MyApp: AppType<{ session: Session | null }> = ({
         canonical={env.NEXT_PUBLIC_BASE_URL}
         openGraph={{
           type: "website",
-          locale: "en_IE",
+          locale: "en_US",
           url: env.NEXT_PUBLIC_BASE_URL,
           siteName: siteConfig.title,
           title: siteConfig.title,

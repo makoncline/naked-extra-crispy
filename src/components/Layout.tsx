@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Header } from "./Header";
 import { Navigation } from "./Navigation";
 import { siteConfig } from "../siteConfig";
@@ -28,6 +29,7 @@ export const Layout = ({
     <footer className="site-footer">
       <div className="page-width flex flex-wrap justify-between gap-2">
         <strong>{siteConfig.title}</strong>
+        <Link className="underline" href="/cities/co/denver">Denver wing guide</Link>
         <span>{siteConfig.description}</span>
       </div>
     </footer>

@@ -1,4 +1,5 @@
 import type { NextPage } from "next";
+import Head from "next/head";
 import { trpc } from "../utils/trpc";
 import React from "react";
 import { SpotsDisplay } from "../components/SpotsDisplay";
@@ -20,6 +21,9 @@ const Home: NextPage = () => {
   const isLoading = status === "pending";
   return (
     <Layout wide>
+      <Head>
+        <meta name="google-site-verification" content="xfpqBD3U29mpKqPf2a4H7tJuUzo3sHQ1JH4YEZ9X0P8" />
+      </Head>
       <Hero spots={spots} />
       <div className="page-width py-7">
         {isLoading ? <Loading /> : <SpotsDisplay spots={spots} home />}

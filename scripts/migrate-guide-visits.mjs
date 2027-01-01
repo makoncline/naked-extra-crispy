@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createClient } from "@libsql/client";
+
+const migration = new URL(
+  "../prisma/migrations/20270101040000_guide_visits/migration.sql",
+  import.meta.url,
+);
+
+export async function migrateGuideVisits(client) {
+  const sql = await readFile(migration, "utf8");
+  const tx = await client.transaction("write");
+  try {
+    await tx.executeMultiple(sql);
+    const [columns, indexes, keys] = await tx.batch([
+      "PRAGMA table_xinfo('GuideVisit')",
+      "PRAGMA index_list('GuideVisit')",
+      "PRAGMA index_info('GuideVisit_createdAt_idx')",
+    ]);
+    assert.deepEqual(
+      columns.rows.map(({ name, type, notnull, pk, dflt_value, hidden }) => [
+        name, type, notnull, pk, dflt_value, hidden,
+      ]),
+      [
+        ["id", "TEXT", 1, 1, null, 0],
+        ["createdAt", "DATETIME", 1, 0, "CURRENT_TIMESTAMP", 0],
+        ["campaign", "TEXT", 1, 0, null, 0],
+        ["landing", "TEXT", 1, 0, null, 0],
+        ["maps", "DATETIME", 0, 0, null, 0],
+        ["ratingStart", "DATETIME", 0, 0, null, 0],
+        ["formView", "DATETIME", 0, 0, null, 0],
+        ["photo", "DATETIME", 0, 0, null, 0],
+        ["saved", "DATETIME", 0, 0, null, 0],
+      ],
+    );
+    const index = indexes.rows.find((row) => row.name === "GuideVisit_createdAt_idx");
+    assert.equal(index?.unique, 0);
+    assert.equal(index.partial, 0);
+    assert.deepEqual(keys.rows.map((row) => row.name), ["createdAt"]);
+    await tx.commit();
+  } finally {
+    if (!tx.closed) await tx.rollback();
+  }
+}
+
+async function run() {
+  if (
+    process.env.VERCEL !== "1" ||
+    process.env.VERCEL_ENV !== "production" ||
+    process.env.GITHUB_ACTIONS === "true" ||
+    process.env.NODE_ENV === "test"
+  ) {
+    return;
+  }
+
+  const url = process.env.TURSO_DATABASE_URL;
+  const authToken = process.env.TURSO_DATABASE_TOKEN;
+  if (!authToken || !url || !/^(libsql|https):\/\//.test(url)) {
+    console.error("GuideVisit migration requires a remote Turso URL and token.");
+    process.exitCode = 1;
+    return;
+  }
+
+  const client = createClient({ url, authToken });
+  try {
+    await migrateGuideVisits(client);
+    console.log("Verified GuideVisit and its createdAt index.");
+  } finally {
+    client.close();
+  }
+}
+
+if (import.meta.main) {
+  try {
+    await run();
+  } catch (error) {
+    console.error(
+      error.code === "ERR_ASSERTION"
+        ? "GuideVisit table or createdAt index does not match the migration."
+        : "GuideVisit migration failed. Check the Turso connection, permissions and schema.",
+    );
+    process.exitCode = 1;
+  }
+}

@@ -1,3 +1,4 @@
+import { trackVisit, type GuideVisit } from "@/lib/guideVisit";
 import { trpc } from "../utils/trpc";
 import { useForm, useWatch, SubmitHandler } from "react-hook-form";
 import React from "react";
@@ -29,6 +30,10 @@ export const AddWingForm = ({
   spotName: string;
   onSuccess: () => void;
 }) => {
+  const formVisit = React.useRef<GuideVisit | undefined>(undefined);
+  React.useEffect(() => {
+    formVisit.current = trackVisit("formView");
+  }, [spotId]);
   const [isMainUploading, setIsMainUploading] = React.useState(false);
   const [isDrumUploading, setIsDrumUploading] = React.useState(false);
   const [isFlatUploading, setIsFlatUploading] = React.useState(false);
@@ -54,7 +59,7 @@ export const AddWingForm = ({
   const onSubmit: SubmitHandler<AddWFormInputs> = async (data) => {
     setSubmitError(null);
     try {
-      await createWing.mutateAsync(data);
+      await createWing.mutateAsync({ ...data, visit: trackVisit("visit", formVisit.current) });
       onSuccess();
     } catch {
       setSubmitError("Failed to add rating");
@@ -146,6 +151,7 @@ export const AddWingForm = ({
           <ImageUpload.Root
             id="main"
             onUploadSuccess={(id) => {
+              trackVisit("photo", formVisit.current);
               setValue("mainImageId", id, { shouldValidate: true });
             }}
             setUploading={(uploading) => setIsMainUploading(uploading)}
@@ -218,7 +224,7 @@ export const AddWingForm = ({
       <form>
         <Button
           type="submit"
-          onClick={handleSubmit(onSubmit)}
+          onClick={(event) => void handleSubmit(onSubmit)(event)}
           form="add-wing"
           disabled={isUploading || createWing.isPending}
         >

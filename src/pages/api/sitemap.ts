@@ -11,9 +11,9 @@ export default async function handler(
   res.setHeader("Cache-control", "stale-while-revalidate, s-maxage=3600");
 
   const staticUrls = [
-    getSitemapEntry("", new Date()),
     getSitemapEntry("/", new Date()),
-    getSitemapEntry("/thanks", new Date()),
+    getSitemapEntry("/cities/co/denver", new Date()),
+    getSitemapEntry("/ratings", new Date()),
   ];
   const spots = await prisma.spot.findMany({
     select: {

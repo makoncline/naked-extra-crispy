@@ -45,6 +45,11 @@ export const Navigation = () => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{session.user?.email}</DropdownMenuLabel>
+              {process.env.NEXT_PUBLIC_VERCEL_ENV !== "preview" && siteConfig.adminUserIds.includes(session.user?.id ?? "") && (
+                <DropdownMenuItem asChild>
+                  <Link href="/growth">Guide activity</Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
