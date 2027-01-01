@@ -1,3 +1,4 @@
+import { recordVisit } from "../../recordVisit";
 import { visit } from "../../../lib/guideVisit";
 import { siteConfig } from "../../../siteConfig";
 import { z } from "zod";
@@ -145,12 +146,8 @@ export const authRouter = router({
       });
       void sendEmail({ spot: wing.spot, user: wing.user, wing });
       if (guideVisit && process.env.VERCEL_ENV !== "preview" && !siteConfig.adminUserIds.includes(userId)) {
-        const saved = new Date();
-        await ctx.prisma.guideVisit.upsert({
-          where: { id: guideVisit.id },
-          create: { ...guideVisit, ratingStart: saved, formView: saved, saved },
-          update: { saved },
-        }).catch(() => console.error("Could not count saved rating"));
+        await recordVisit(ctx.prisma, guideVisit, "saved")
+          .catch(() => console.error("Could not count saved rating"));
       }
       return wing;
     }),

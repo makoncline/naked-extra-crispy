@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Map, Plus } from "lucide-react";
 import { type RouterOutputs } from "../utils/trpc";
 import { useSpotSearch } from "../hooks/useSpotSearch";
+import { trackVisit } from "@/lib/guideVisit";
 import { ScrollToElement } from "./ScrollToElement";
 import { SpotSearchForm } from "./SpotSearchForm";
 import { ImageDisplay } from "./ImageDisplay";
@@ -26,6 +27,10 @@ export const SpotsDisplay = ({
   const search = useSpotSearch({ spots, nearbyDistance: showMap ? "3" : "10" });
   const { filteredSpots, spotDistancesMap, numFilteredSpots } = search;
   const Heading = home ? "h2" : "h1";
+  const openMap = () => {
+    trackVisit("engaged");
+    setShowMap(true);
+  };
 
   if (showMap) {
     return <MapDisplay search={search} onHide={startWithMap ? undefined : () => setShowMap(false)} />;
@@ -38,7 +43,7 @@ export const SpotsDisplay = ({
         <span className="count" role="status">
           {numFilteredSpots}<span className="sr-only"> spots</span>
         </span>
-        <button type="button" onClick={() => setShowMap(true)}><Map /> Show map</button>
+        <button type="button" onClick={openMap}><Map /> Show map</button>
         <Link href="/spots/add"><Plus /> Add a spot</Link>
       </div>
       <SpotSearchForm search={search} />

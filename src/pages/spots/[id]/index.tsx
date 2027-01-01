@@ -15,6 +15,7 @@ import { Layout } from "../../../components/Layout";
 import { ImageDisplay } from "../../../components/ImageDisplay";
 import { Card } from "../../../components/Card";
 import { WingsDisplay } from "../../../components/WingsDisplay";
+import { ShareLink } from "@/components/ShareLink";
 import { SpotSeo } from "@/components/SpotSeo";
 import { siteConfig } from "../../../siteConfig";
 import { prisma } from "../../../server/db/client";
@@ -37,6 +38,8 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
   }
   const { name, wings } = spot;
   const guide = cityGuideFor(spot);
+  const location = [spot.city, spot.state].filter(Boolean).join(", ");
+  const score = spot.numWings > 0 ? ` · ${spot.rating}/10` : "";
   return (
     <>
       <SpotSeo spot={spot} />
@@ -83,6 +86,11 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
               <Button asChild variant="secondary" size="lg">
                 <Link href={`/spots/${spotId}/addWing`}><Plus /> Add rating</Link>
               </Button>
+              <ShareLink
+                key={spotId}
+                kind="spot"
+                title={`Wings at ${name}${location ? ` in ${location}` : ""}${score}`}
+              />
             </div>
           </Card.Body>
         </Card>

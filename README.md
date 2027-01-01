@@ -11,19 +11,26 @@ For a manual email test, start the app with `EMAILS_ENABLED=true pnpm dev`.
 For a local build, use `EMAILS_ENABLED=true pnpm start`. Restart without the
 setting to turn delivery off. Keep this setting out of local environment files.
 
-The Vercel production site sends email by default. The scheduled Instagram
+The Vercel production site sends email by default. The manual Instagram
 job enables its own notifications. Local runs of that script skip email unless
 you explicitly enable it.
 
 ### Denver experiment
 
 Use `pnpm run build` as the Vercel build command. After Next.js builds the site,
-the Vercel production build applies only [the GuideVisit migration](prisma/migrations/20270101040000_guide_visits/migration.sql).
+the Vercel production build applies only the [GuideVisit setup](prisma/migrations/20270101040000_guide_visits/migration.sql)
+and the [measurement upgrade](prisma/migrations/20270101050000_guide_visit_measurement/migration.sql).
 Vercel must expose `VERCEL=1`, `VERCEL_ENV=production`, `TURSO_DATABASE_URL`
-and `TURSO_DATABASE_TOKEN` during the build. The token must permit table and
-index creation. The migration checks the table and the `createdAt` index
-before it commits. If the schema is incompatible, the build fails. Repeat
-builds keep existing data.
+and `TURSO_DATABASE_TOKEN` during the build. The token must permit the build
+to create tables and indexes and add columns.
+
+The build creates the table if necessary. It adds the three columns only
+to the original nine-column table. Existing visits get `source = 'unknown'`
+and null values for `engaged` and `share`. The build checks the table and
+the `createdAt` index before it commits the transaction. An incompatible
+schema causes a rollback and fails the build. Repeat builds keep all data.
+After the upgrade, use this migration script for production rebuilds.
+The original script rejects the extra columns.
 
 Local builds, GitHub Actions and previews skip this step. Run
 `node --test scripts/migrate-guide-visits.test.mjs` to test with temporary
@@ -34,18 +41,39 @@ Use a separate tag for each placement. For example, use
 `/cities/co/denver?c=denver-social-1`. Use only lowercase letters, numbers,
 underscores and hyphens, up to 40 characters. Keep personal information out of tags.
 
-Sign in as an admin and open `/growth`. Compare visits that opened Google Maps
-with all visits for each tag. A Maps click indicates interest. It cannot confirm a
-restaurant visit. Check first-time reviewers separately. That count uses the
-earliest remaining rating per non-admin account across the site.
+Sign in as an admin and open `/growth` for the last 7 days or
+`/growth?days=28` for the last 28 days. Compare counts by landing page,
+source and campaign. A visit is a session that started in the selected period.
+A new tag, a new tab or 30 minutes without a tracked action can start another
+session. Each step counts once per session. We store a random ID in session
+storage. We omit browsers that block it, signed-in admins and the exact tag
+`smoke`. Visits from signed-out admins can count. Older rows stay in the database.
 
-A visit uses a random ID in session storage. A new tag, a new tab or a gap of
-30 minutes between tracked actions can start another visit. Each step counts
-once per visit. The report excludes signed-in admins. Signed-out admin visits
-can count. Browsers that block session storage are omitted. The report covers
-seven days. Older database rows remain until removed.
+An engaged visitor chose a spot, guide, review or map, or took another action
+after landing. Google Maps and directions show intent only. Shares count
+successful handoffs to a share app or link copies. They cannot tell you how
+many people received a link. Check visits tagged `share-guide` or `share-spot`
+separately. The first-time reviewer count uses the earliest remaining rating
+per non-admin account across the site.
 
-For the Instagram job, run `pnpm run build:post-to-instagram` in `scripts`,
+### Instagram
+
+We paused the schedule after 14 runs failed at login and reached no one.
+This stops repeated password attempts and email alerts. Issue comments
+cannot start the job. Do not retry automatically.
+
+For a small test, manually post one Instagram Story per city. Use the city
+link below in a link sticker. Compare visits and engagement by campaign
+in `/growth`.
+
+- Denver <https://nakedextracrispy.com/cities/co/denver?c=ig-story-denver-1>
+- NYC <https://nakedextracrispy.com/cities/ny/new-york-city?c=ig-story-nyc-1>
+
+The test does not require GitHub Actions. Only an authorized operator
+should select **Run workflow** in **Instagram (manual run may publish)**.
+The job can publish a queued post and send email.
+
+To test the job locally, run `pnpm run build:post-to-instagram` in `scripts`,
 then run `node --test post-to-instagram.test.mjs` there. The tests replace
 Instagram and HTTP calls. An empty queue is a normal result. Check Instagram
 before retrying a post that failed while saving its publication status.

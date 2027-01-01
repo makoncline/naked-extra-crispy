@@ -4,6 +4,7 @@ import { CarouselJsonLd } from "next-seo";
 import { Map } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { NextSeo } from "@/components/Seo";
+import { ShareLink } from "@/components/ShareLink";
 import { SpotGrid } from "@/components/SpotsDisplay";
 import { env } from "@/env/client.mjs";
 import { cityGuides } from "@/lib/cityGuides";
@@ -15,7 +16,8 @@ export function CityGuide({ guide, spots }: InferGetStaticPropsType<typeof getCi
   const ratings = spots.reduce((total, spot) => total + spot.numWings, 0);
   const spotCount = `${spots.length} ${spots.length === 1 ? "spot" : "spots"}`;
   const ratingCount = `${ratings} ${ratings === 1 ? "rating" : "ratings"}`;
-  const title = `Best wings in ${city}, ${state} | Naked Extra Crispy`;
+  const guideTitle = `Best wings in ${city}, ${state}`;
+  const title = `${guideTitle} | Naked Extra Crispy`;
   const description = `Compare ${spotCount} for Buffalo wings in ${city}, ranked by ${ratingCount}. See photos, get directions and check when each spot was last rated.`;
   const url = `${env.NEXT_PUBLIC_BASE_URL}${path}`;
   const featured = spots.find((spot) => spot.images.length);
@@ -48,11 +50,14 @@ export function CityGuide({ guide, spots }: InferGetStaticPropsType<typeof getCi
               <p className="mt-1 text-sm">Some ratings are several years old. Check hours and menus before you go.</p>
             )}
           </div>
-          <Link className="punch dice" href={{ pathname: "/map", query: {
-            filters: JSON.stringify({ city }), sortBy: "rating",
-          } }}>
-            <Map aria-hidden="true" /> Show map
-          </Link>
+          <div className="flex flex-wrap items-start gap-4">
+            <Link className="punch dice" href={{ pathname: "/map", query: {
+              filters: JSON.stringify({ city }), sortBy: "rating",
+            } }}>
+              <Map aria-hidden="true" /> Show map
+            </Link>
+            <ShareLink key={guide} kind="guide" title={guideTitle} />
+          </div>
         </div>
         <SpotGrid spots={spots} guide />
       </div>
