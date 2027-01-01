@@ -20,10 +20,11 @@ test("the homepage links to both guides and NYC lists only rated spots in rank o
   await expect(guides.getByRole("link", { name: "Denver wing guide" })).toHaveAttribute("href", "/cities/co/denver");
   await guides.getByRole("link", { name: "New York City wing guide" }).click();
   await expect(page).toHaveURL(nyc);
-  await expect(page).toHaveTitle(/Best wings in New York City/);
+  await expect(page).toHaveTitle("Best wings in New York City (8 spots) | Naked Extra Crispy");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + nyc);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", baseURL + nyc);
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Best wings in New York City/);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", await page.title());
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", baseURL + "/og-nyc.jpg");
   await expect(page.getByText("8 spots · 9 ratings · Highest scores first")).toBeVisible();
   await expect(page.locator("article h3")).toHaveText(ranked);
   const list = JSON.parse(await page.locator('script#carousel-jsonld').innerText());

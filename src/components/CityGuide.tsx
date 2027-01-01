@@ -11,8 +11,8 @@ import { SpotGrid } from "@/components/SpotGrid";
 import { Button } from "@/components/ui/button";
 import { env } from "@/env/client.mjs";
 import { cityGuides, denverRadiusMiles } from "@/lib/cityGuides";
-import { toCloudinaryOgUrl } from "@/lib/cloudinary";
 import { trackVisit } from "@/lib/guideVisit";
+import { siteConfig } from "@/siteConfig";
 import type { getCityGuideProps } from "@/server/cityGuide";
 
 type GuideProps = InferGetStaticPropsType<typeof getCityGuideProps>;
@@ -26,15 +26,15 @@ function counts(spots: GuideProps["spots"]) {
 }
 
 export function CityGuide({ guide, spots }: GuideProps) {
-  const { city, state, path } = cityGuides[guide];
+  const { city, state, area, path } = cityGuides[guide];
   const { spotCount, ratingCount } = counts(spots);
-  const location = `${city}, ${state}${guide === "denver" ? ", and nearby cities" : ""}`;
-  const guideTitle = `Best wings in ${location}`;
-  const title = `${guideTitle} | Naked Extra Crispy`;
-  const description = `Compare ${spotCount} for wings in ${location}, ranked by ${ratingCount}. See photos, get directions and check when each spot was last rated.`;
+  const guideTitle = `Best wings in ${city}, ${state}${guide === "denver" ? ", and nearby cities" : ""}`;
+  const location = guide === "denver" ? `the ${area}` : area;
+  const title = `Best wings in ${location}${spots.length ? ` (${spotCount})` : ""} | ${siteConfig.title}`;
+  const description = spots.length
+    ? `Browse ${ratingCount} for Buffalo wings at ${spotCount} in ${location}. See photos, get directions and check when each spot was last rated.`
+    : `Be the first to rate Buffalo wings in ${location}.`;
   const url = `${env.NEXT_PUBLIC_BASE_URL}${path}`;
-  const featured = spots.find((spot) => spot.images.length);
-  const photo = featured?.images[0];
 
   return (
     <Layout wide>
@@ -43,14 +43,13 @@ export function CityGuide({ guide, spots }: GuideProps) {
         description={description}
         canonical={url}
         openGraph={{
-          title, description, url,
-          images: photo ? [{
-            url: toCloudinaryOgUrl(photo.key),
+          images: [{
+            url: `${env.NEXT_PUBLIC_BASE_URL}/og-${guide}.jpg`,
             width: 1200,
             height: 630,
             type: "image/jpeg",
-            alt: `Wings at ${featured.name}`,
-          }] : undefined,
+            alt: `${siteConfig.title} guide to the best wings in ${location}`,
+          }],
         }}
       />
       <CarouselJsonLd urls={spots.map(({ id }) => `${env.NEXT_PUBLIC_BASE_URL}/spots/${id}`)} />

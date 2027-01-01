@@ -73,7 +73,7 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
     route.fulfill({ json: { public_id: "mock-main-image-id" } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(guide + "?c=" + campaign);
-  await expect(page).toHaveTitle(/Best wings in Denver, CO, and nearby cities/);
+  await expect(page).toHaveTitle(/Best wings in the Denver area/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + guide);
   await expect(page.locator("article h3")).toContainText(["Cherry Creek Grill", "Mile High Pub", "Prost", "ShaWING"]);
   const counts = await page.locator("article .spot-actions a:first-child").allTextContents();

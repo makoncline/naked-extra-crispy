@@ -24,13 +24,14 @@ const Home: NextPage = () => {
   const ratings = ratedSpots.reduce((total, spot) => total + spot.numWings, 0);
   const spotCount = `${ratedSpots.length} ${ratedSpots.length === 1 ? "spot" : "spots"}`;
   const ratingCount = `${ratings} ${ratings === 1 ? "rating" : "ratings"}`;
+  const title = `Buffalo wing reviews and map${ratedSpots.length ? ` (${spotCount})` : ""} | ${siteConfig.title}`;
   const description = ratings
-    ? `Explore ${ratingCount} for Buffalo wings at ${spotCount}. Read reviews, see photos and find wings near you on the map.`
+    ? `Explore ${ratingCount} for Buffalo wings at ${spotCount}. Find wings near you on the map or browse the Denver and New York City guides.`
     : "Find Buffalo wing spots on the map, read reviews and add your own rating.";
   return (
     <Layout wide>
       <NextSeo
-        title={`Buffalo wing reviews, ratings and map | ${siteConfig.title}`}
+        title={title}
         description={description}
         canonical={`${env.NEXT_PUBLIC_BASE_URL}/`}
       />

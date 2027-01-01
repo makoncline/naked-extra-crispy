@@ -50,8 +50,9 @@ test("an unrated restaurant still accepts ratings and has no canonical or invent
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Add rating" })).toHaveAttribute("href", "/spots/new-pub/addWing");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", `${baseURL}/share-logo.webp`);
-  await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute("content", "image/webp");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", `${baseURL}/share-logo.jpg`);
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", "Naked Extra Crispy logo");
+  await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute("content", "image/jpeg");
   const data = await restaurant(page);
   expect(data.name).toBe("New Pub");
   expect(data).not.toHaveProperty("aggregateRating");
@@ -91,9 +92,10 @@ test("a 9.3 average and each rating use the ten-point scale with a JPEG share ph
   expect(data.review.filter((review: object) => !("reviewBody" in review))).toHaveLength(1);
   expect(data.image[0]).toMatch(/^https:\/\/res\.cloudinary\.com\/.*\/wing-photo$/);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-    "content", /\/c_fill,w_1200,h_630,q_auto,g_auto,f_jpg\/wing-photo$/
+    "content", /^https:\/\/res\.cloudinary\.com\/.*\/c_fill,w_1200,h_630,q_auto,g_auto,f_jpg\/wing-photo$/
   );
   await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute("content", "image/jpeg");
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", "Wings at Test Spot");
   await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute("content", "1200");
   await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute("content", "630");
 });
