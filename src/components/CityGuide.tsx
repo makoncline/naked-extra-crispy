@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { InferGetStaticPropsType } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -10,7 +11,7 @@ import { SpotGrid } from "@/components/SpotGrid";
 import { Button } from "@/components/ui/button";
 import { env } from "@/env/client.mjs";
 import { cityGuides, denverRadiusMiles } from "@/lib/cityGuides";
-import { trackVisit } from "@/lib/guideVisit";
+import { guideVisitScript, trackVisit } from "@/lib/guideVisit";
 import { siteConfig } from "@/siteConfig";
 import type { getCityGuideProps } from "@/server/cityGuide";
 
@@ -24,7 +25,10 @@ function counts(spots: GuideProps["spots"]) {
   };
 }
 
+const subscribe = () => () => {};
+
 export function CityGuide({ guide, spots }: GuideProps) {
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const { city, state, area, path } = cityGuides[guide];
   const { spotCount, ratingCount } = counts(spots);
   const guideTitle = `Best wings in ${city}, ${state}${guide === "denver" ? ", and nearby cities" : ""}`;
@@ -36,36 +40,40 @@ export function CityGuide({ guide, spots }: GuideProps) {
   const url = `${env.NEXT_PUBLIC_BASE_URL}${path}`;
 
   return (
-    <Layout wide>
-      <NextSeo
-        title={title}
-        description={description}
-        canonical={url}
-        openGraph={{
-          images: [{
-            url: `${env.NEXT_PUBLIC_BASE_URL}/og-${guide}.jpg`,
-            width: 1200,
-            height: 630,
-            type: "image/jpeg",
-            alt: `${siteConfig.title} guide to the best wings in ${location}`,
-          }],
-        }}
-      />
-      <CarouselJsonLd urls={spots.map(({ id }) => `${env.NEXT_PUBLIC_BASE_URL}/spots/${id}`)} />
-      <GuideResults key={guide} guide={guide} spots={spots} guideTitle={guideTitle} />
-    </Layout>
+    <>
+      {/* Only the server supplies the inline script. Client transitions skip it. */}
+      {!hydrated && <script suppressHydrationWarning>{guideVisitScript}</script>}
+      <Layout wide>
+        <NextSeo
+          title={title}
+          description={description}
+          canonical={url}
+          openGraph={{
+            images: [{
+              url: `${env.NEXT_PUBLIC_BASE_URL}/og-${guide}.jpg`,
+              width: 1200,
+              height: 630,
+              type: "image/jpeg",
+              alt: `${siteConfig.title} guide to the best wings in ${location}`,
+            }],
+          }}
+        />
+        <CarouselJsonLd urls={spots.map(({ id }) => `${env.NEXT_PUBLIC_BASE_URL}/spots/${id}`)} />
+        <GuideResults key={guide} guide={guide} spots={spots} guideTitle={guideTitle} hydrated={hydrated} />
+      </Layout>
+    </>
   );
 }
 
-function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: string }) {
+function GuideResults({ guide, spots, guideTitle, hydrated }: GuideProps & { guideTitle: string; hydrated: boolean }) {
   const { city, area } = cityGuides[guide];
   const router = useRouter();
+  const pending = !hydrated || !router.isReady;
   const cityOnly = guide === "denver" && router.query.cityOnly === "1";
   const multipleRatings = router.query.multipleRatings === "1";
 
   async function changeFilters(cityOnly: boolean, multipleRatings: boolean) {
     trackVisit("engaged");
-    // The browser has the campaign URL even before Next finishes hydrating the query.
     const { pathname, search, hash } = window.location;
     const query = new URLSearchParams(search);
     query.set("cityOnly", cityOnly ? "1" : "0");
@@ -102,12 +110,12 @@ function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: s
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {guide === "denver" && (
-              <Button type="button" variant={cityOnly ? "default" : "outline"} aria-pressed={cityOnly}
+              <Button type="button" disabled={pending} variant={cityOnly ? "default" : "outline"} aria-pressed={cityOnly}
                 onClick={() => changeFilters(!cityOnly, multipleRatings)}>
                 Denver only
               </Button>
             )}
-            <Button type="button" variant={multipleRatings ? "default" : "outline"} aria-pressed={multipleRatings}
+            <Button type="button" disabled={pending} variant={multipleRatings ? "default" : "outline"} aria-pressed={multipleRatings}
               onClick={() => changeFilters(cityOnly, !multipleRatings)}>
               2+ ratings
             </Button>
@@ -127,14 +135,14 @@ function GuideResults({ guide, spots, guideTitle }: GuideProps & { guideTitle: s
           } }}>
             <Map aria-hidden="true" /> Show map
           </Link>
-          <ShareLink kind="guide" title={guideTitle} />
+          <ShareLink kind="guide" title={guideTitle} pending={pending} />
           {mobileCount > 0 && <p className="mt-2 basis-full text-sm">Map shows fixed locations.</p>}
         </div>
       </div>
       {results.length ? <SpotGrid spots={results} guide /> : (
         <div className="grid justify-items-start gap-3">
           <p>No spots match these filters.</p>
-          <Button type="button" onClick={() => changeFilters(false, false)}>Reset filters</Button>
+          <Button type="button" disabled={pending} onClick={() => changeFilters(false, false)}>Reset filters</Button>
         </div>
       )}
     </div>

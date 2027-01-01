@@ -2,7 +2,9 @@ import { z } from "zod";
 import { cityGuides, type CityGuideId } from "./cityGuides";
 
 const guides = Object.keys(cityGuides) as CityGuideId[];
-const campaign = z.string().regex(/^[a-z0-9_-]{1,40}$/i).toLowerCase();
+const guidePaths = Object.fromEntries(guides.map((id) => [cityGuides[id].path, id]));
+const campaignPattern = /^[a-z0-9_-]{1,40}$/i;
+const campaign = z.string().regex(campaignPattern).toLowerCase();
 export const visit = z.object({
   id: z.uuid(),
   landing: z.enum([...guides, "home", "spot", "spots", "wing", "ratings", "map", "other"]),
@@ -33,7 +35,7 @@ function landingPage(path: string) {
   if (path === "/map") return "map";
   if (path !== "/spots/add" && /^\/spots\/[^/]+$/.test(path)) return "spot";
   if (/^\/wings\/[^/]+$/.test(path)) return "wing";
-  return guides.find((id) => cityGuides[id].path === path);
+  return guidePaths[path];
 }
 
 function visitSource(): GuideVisit["source"] {
@@ -42,18 +44,20 @@ function visitSource(): GuideVisit["source"] {
     const url = new URL(document.referrer);
     if (url.origin === window.location.origin || !["https:", "http:"].includes(url.protocol)) return "direct";
     const host = url.hostname.replace(/\.$/, "");
-    const matches = (...domains: string[]) =>
-      domains.some((domain) => host === domain || host.endsWith("." + domain));
     if (host === "accounts.google.com") return "direct";
-    if (matches("chatgpt.com", "chat.openai.com", "perplexity.ai", "claude.ai", "gemini.google.com", "copilot.microsoft.com")) return "ai";
-    if (matches("google.com", "google.co.uk", "google.ca", "google.com.au", "google.de", "google.fr", "google.co.jp")) return "google";
-    if (matches("bing.com")) return "bing";
-    if (matches("duckduckgo.com")) return "duckduckgo";
-    if (matches("instagram.com", "instagr.am")) return "instagram";
-    if (matches("reddit.com", "redd.it")) return "reddit";
-    if (matches("facebook.com", "fb.me", "x.com", "twitter.com", "t.co", "threads.net", "threads.com",
-      "tiktok.com", "youtube.com", "linkedin.com", "pinterest.com", "bsky.app")) return "social";
-    return "referral";
+    const groups = [
+      ["ai", ["chatgpt.com", "chat.openai.com", "perplexity.ai", "claude.ai", "gemini.google.com", "copilot.microsoft.com"]],
+      ["google", ["google.com", "google.co.uk", "google.ca", "google.com.au", "google.de", "google.fr", "google.co.jp"]],
+      ["bing", ["bing.com"]],
+      ["duckduckgo", ["duckduckgo.com"]],
+      ["instagram", ["instagram.com", "instagr.am"]],
+      ["reddit", ["reddit.com", "redd.it"]],
+      ["social", ["facebook.com", "fb.me", "x.com", "twitter.com", "t.co", "threads.net", "threads.com",
+        "tiktok.com", "youtube.com", "linkedin.com", "pinterest.com", "bsky.app"]],
+    ] as const;
+    return groups.find(([, domains]) =>
+      domains.some((domain) => host === domain || host.endsWith("." + domain))
+    )?.[0] ?? "referral";
   } catch {
     return "direct";
   }
@@ -66,20 +70,68 @@ export function whenPageVisible(callback: () => void) {
   }
 
   const pathname = window.location.pathname;
-  const onVisible = () => {
-    if (document.visibilityState !== "visible") return;
-    document.removeEventListener("visibilitychange", onVisible);
-    if (window.location.pathname === pathname) callback();
+  const onVisible = {
+    handleEvent() {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (window.location.pathname === pathname) callback();
+    },
   };
   document.addEventListener("visibilitychange", onVisible);
   return () => document.removeEventListener("visibilitychange", onVisible);
 }
 
+// This function also runs in the guide HTML. Keep its dependencies explicit.
+function prepareVisit(
+  page: GuideVisit["landing"],
+  key: string,
+  pattern: RegExp,
+  source: typeof visitSource,
+  validate?: (value: unknown) => z.infer<typeof storedVisit> | undefined,
+  formVisit?: GuideVisit,
+) {
+  const params = new URLSearchParams(window.location.search);
+  const tag = [params.get("c"), params.get("utm_campaign")]
+    .find((value) => value && pattern.test(value))?.toLowerCase();
+  const stored = sessionStorage.getItem(key);
+  let raw;
+  try {
+    raw = stored && JSON.parse(stored);
+  } catch {
+    // Treat damaged storage as an empty session.
+  }
+  const previous: z.infer<typeof storedVisit> | undefined = validate ? validate(raw) : raw;
+  const now = Date.now();
+  const expires = now + 30 * 60_000;
+  const resume = previous && now < previous.expires && (!tag || previous.campaign === tag);
+  const data = formVisit ?? (resume ? previous : {
+    id: crypto.randomUUID(),
+    campaign: tag ?? "untagged",
+    landing: page,
+    source: source(),
+    page,
+    sent: [],
+    expires,
+  });
+  // Before hydration, leave live sessions untouched. Only the hydrated tracker can send events.
+  if (!validate && !resume) {
+    sessionStorage.setItem(key, JSON.stringify(data));
+  }
+  return { previous, data, expires };
+}
+
+export const guideVisitScript = typeof window === "undefined" ? `(${whenPageVisible})(() => {
+  try {
+    const guide = ${JSON.stringify(guidePaths)}[window.location.pathname];
+    if (guide) (${prepareVisit})(guide, ${JSON.stringify(key)}, ${campaignPattern}, ${visitSource});
+  } catch {}
+});` : "";
+
 let lastPath: string | undefined;
 
 export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisit | undefined {
   try {
-    const { pathname, search } = window.location;
+    const { pathname } = window.location;
     const page = landingPage(pathname);
     const rating = /^\/spots\/[^/]+\/addWing$/.test(pathname);
     if (!page && !rating) return;
@@ -89,17 +141,11 @@ export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisi
       return;
     }
 
-    const params = new URLSearchParams(search);
-    const tag = campaign.safeParse(params.get("c")).data
-      ?? campaign.safeParse(params.get("utm_campaign")).data;
-    const previous = storedVisit.safeParse(JSON.parse(sessionStorage.getItem(key) || "null")).data;
-    const resume = previous && Date.now() < previous.expires && (!tag || previous.campaign === tag);
-    const data = formVisit ?? (resume ? visit.parse(previous) : {
-      id: crypto.randomUUID(),
-      campaign: tag ?? "untagged",
-      landing: page ?? "spot",
-      source: visitSource(),
-    });
+    const { previous, data: session, expires } = prepareVisit(
+      page ?? "spot", key, campaignPattern, visitSource,
+      (raw) => storedVisit.safeParse(raw).data, formVisit,
+    );
+    const data = visit.parse(session);
     const current = previous?.id === data.id ? previous : undefined;
     const sent = new Set(current?.sent);
     if (page && event === "visit") {
@@ -111,7 +157,7 @@ export function trackVisit(event: VisitEvent, formVisit?: GuideVisit): GuideVisi
     sent.add("visit").add(event);
     if (event !== "visit") sent.add("engaged");
     sessionStorage.setItem(key, JSON.stringify({
-      ...data, page: page ?? current?.page, sent: [...sent], expires: Date.now() + 30 * 60_000,
+      ...data, page: page ?? current?.page, sent: [...sent], expires,
     }));
     if (send) {
       void fetch("/api/visits", {
