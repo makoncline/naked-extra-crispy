@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { createClient } from "@libsql/client";
 import { migrateGuideVisits } from "./migrate-guide-visits.mjs";
+
+const originalMigration = readFileSync(
+  new URL("../prisma/migrations/20270101040000_guide_visits/migration.sql", import.meta.url),
+  "utf8",
+);
 
 function temporaryFile(t) {
   const dir = mkdtempSync(join(import.meta.dirname, ".guide-test-"));
@@ -19,21 +24,44 @@ function database(t) {
   return client;
 }
 
-test("a second migration preserves existing visits and other app data", async (t) => {
+test("an empty database accepts inserts from old and new builds", async (t) => {
   const db = database(t);
+  await migrateGuideVisits(db);
+  await db.execute(`INSERT INTO GuideVisit (id, campaign, landing)
+    VALUES ('old', 'friends', '/cities/co/denver')`);
+  const visit = (await db.execute("SELECT * FROM GuideVisit")).rows[0];
+  assert.ok(visit.createdAt);
+  assert.equal(visit.source, "unknown");
+  assert.equal(visit.engaged, null);
+  assert.equal(visit.share, null);
+
+  await db.execute(`INSERT INTO GuideVisit (id, campaign, landing, source, engaged, share)
+    VALUES ('new', 'friends', '/cities/co/denver', 'social', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`);
+  const before = (await db.execute("SELECT * FROM GuideVisit ORDER BY id")).rows;
+  await migrateGuideVisits(db);
+  assert.deepEqual((await db.execute("SELECT * FROM GuideVisit ORDER BY id")).rows, before);
+});
+
+test("upgrading the original table preserves all visit fields and other app data", async (t) => {
+  const db = database(t);
+  await db.executeMultiple(originalMigration);
   await db.executeMultiple(`
     CREATE TABLE User (id TEXT PRIMARY KEY);
     INSERT INTO User VALUES ('existing');
+    INSERT INTO GuideVisit VALUES (
+      'visit', '2027-01-01 01:00:00', 'friends', '/cities/co/denver',
+      '2027-01-01 01:01:00', '2027-01-01 01:02:00', '2027-01-01 01:03:00',
+      '2027-01-01 01:04:00', '2027-01-01 01:05:00'
+    );
   `);
-  await migrateGuideVisits(db);
-  await db.execute(`INSERT INTO GuideVisit (id, campaign, landing, maps)
-    VALUES ('visit', 'friends', '/cities/co/denver', CURRENT_TIMESTAMP)`);
-  const before = (await db.execute("SELECT * FROM GuideVisit")).rows;
-  assert.ok(before[0].createdAt);
+  const before = (await db.execute("SELECT * FROM GuideVisit")).rows[0];
 
   await migrateGuideVisits(db);
+  await migrateGuideVisits(db);
 
-  assert.deepEqual((await db.execute("SELECT * FROM GuideVisit")).rows, before);
+  assert.deepEqual((await db.execute("SELECT * FROM GuideVisit")).rows, [
+    { ...before, source: "unknown", engaged: null, share: null },
+  ]);
   assert.deepEqual((await db.execute("SELECT * FROM User")).rows, [{ id: "existing" }]);
   const keys = await db.execute("PRAGMA index_info('GuideVisit_createdAt_idx')");
   assert.deepEqual(keys.rows.map((key) => key.name), ["createdAt"]);
@@ -46,14 +74,27 @@ test("an incompatible table rolls back the new index", async (t) => {
   assert.equal((await db.execute("PRAGMA index_list('GuideVisit')")).rows.length, 0);
 });
 
-test("an index with the right name on the wrong column fails verification", async (t) => {
+test("an incompatible source default fails verification on repeat", async (t) => {
   const db = database(t);
-  await migrateGuideVisits(db);
+  await db.executeMultiple(originalMigration);
+  await db.executeMultiple(`
+    ALTER TABLE GuideVisit ADD COLUMN source TEXT NOT NULL DEFAULT 'direct';
+    ALTER TABLE GuideVisit ADD COLUMN engaged DATETIME;
+    ALTER TABLE GuideVisit ADD COLUMN share DATETIME;
+  `);
+  await assert.rejects(migrateGuideVisits(db), { code: "ERR_ASSERTION" });
+});
+
+test("an index on the wrong column rolls back the upgrade", async (t) => {
+  const db = database(t);
+  await db.executeMultiple(originalMigration);
   await db.executeMultiple(`
     DROP INDEX GuideVisit_createdAt_idx;
     CREATE INDEX GuideVisit_createdAt_idx ON GuideVisit(campaign);
   `);
+  const before = (await db.execute("PRAGMA table_xinfo('GuideVisit')")).rows;
   await assert.rejects(migrateGuideVisits(db), { code: "ERR_ASSERTION" });
+  assert.deepEqual((await db.execute("PRAGMA table_xinfo('GuideVisit')")).rows, before);
 });
 
 test("the build step skips non-production runs and rejects local files in production", (t) => {

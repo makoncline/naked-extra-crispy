@@ -126,6 +126,9 @@ model GuideVisit {
   formView    DateTime?
   photo       DateTime?
   saved       DateTime?
+  source      String   @default("unknown")
+  engaged     DateTime?
+  share       DateTime?
 
   @@index([createdAt])
 }

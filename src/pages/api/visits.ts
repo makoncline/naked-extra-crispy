@@ -1,5 +1,6 @@
 import { isbot } from "isbot";
 import type { NextApiRequest, NextApiResponse } from "next";
+import { recordVisit } from "@/server/recordVisit";
 import { visitEvent } from "@/lib/guideVisit";
 import { getServerAuthSession } from "@/server/common/get-server-auth-session";
 import { prisma } from "@/server/db/client";
@@ -15,17 +16,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const session = await getServerAuthSession({ req, res });
   if (siteConfig.adminUserIds.includes(session?.user?.id ?? "")) return res.status(204).end();
-  const { id, event, campaign, landing } = input.data;
+  const { event } = input.data;
   if ((event === "formView" || event === "photo") && !session?.user) return res.status(403).end();
 
-  const now = new Date();
-  const step = event === "visit" ? {} : { [event]: now };
-  const started = event === "formView" ? { ratingStart: now } : {};
-  await prisma.guideVisit.upsert({
-    where: { id },
-    create: { id, campaign, landing, ...started, ...step },
-    update: { ...started, ...step },
-  });
+  await recordVisit(prisma, input.data, event);
   res.status(204).end();
 }
 

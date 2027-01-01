@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useRouter } from "next/router";
 import { trackVisit } from "@/lib/guideVisit";
 import { type AppType } from "next/app";
 import { type Session } from "next-auth";
@@ -17,9 +18,13 @@ const MyApp: AppType<{ session: Session | null }> = ({
   Component,
   pageProps: { session, ...pageProps },
 }) => {
+  const { isReady, pathname, query: { id, c, utm_campaign } } = useRouter();
+  const hasId = "id" in pageProps;
   useEffect(() => {
-    if (window.location.pathname !== "/growth") trackVisit("visit");
-  }, [Component]);
+    if (!isReady || ["/404", "/500", "/_error"].includes(pathname)) return;
+    if ((pathname === "/spots/[id]" || pathname === "/wings/[id]") && !hasId) return;
+    trackVisit("visit");
+  }, [isReady, pathname, hasId, id, c, utm_campaign]);
 
   return (
     <>

@@ -49,6 +49,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test GuideVisit migrations
+        run: node --test scripts/migrate-guide-visits.test.mjs
+
       - name: Lint
         run: pnpm run lint
 

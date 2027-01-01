@@ -14,7 +14,7 @@ test("the homepage HTML includes the Search Console verification tag", async ({ 
 test("a tagged Denver visit counts Maps and a saved rating once in the private report", async ({
   page, context, baseURL, request,
 }) => {
-  const campaign = "smoke-" + Date.now();
+  const campaign = "smoke-" + "w".repeat(15) + Date.now();
   const guide = "/cities/co/denver";
   const signIn = async (id: string) => context.addCookies([{
     name: "next-auth.session-token", value: await createTestSession(id), url: baseURL,
@@ -79,7 +79,29 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("menuitem", { name: "Guide activity" }).click();
   await expect(page).toHaveURL(/\/growth$/);
-  await expect(page.getByRole("cell", { name: "smoke", exact: true })).toHaveCount(0);
-  const row = page.getByRole("row").filter({ hasText: campaign });
-  await expect(row.getByRole("cell")).toHaveText(["denver", campaign, "1", "1", "100%", "1", "1", "1", "1"]);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  const cache = (await page.request.get("/growth")).headers()["cache-control"];
+  expect(cache).toContain("private");
+  expect(cache).toContain("no-store");
+  await expect(page.locator("article h3").filter({ hasText: /· smoke$/ })).toHaveCount(0);
+  const group = page.getByRole("article").filter({ hasText: campaign });
+  await expect(group).toHaveCount(1);
+  await expect(group.getByRole("heading")).toHaveText("denver · direct · " + campaign);
+  await expect(group.locator("dt")).toHaveText([
+    "Visits", "Engaged", "Maps", "Shares", "Started", "Signed-in form", "Photo uploaded", "Saved",
+  ]);
+  await expect(group.locator("dd")).toHaveText(["1", "1", "1", "0", "1", "1", "1", "1"]);
+  await expect(group).not.toContainText("%");
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByText("How to read the counts").click();
+  await expect(page.getByText(/Shares count successful/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  for (const days of [28, 7]) {
+    const link = page.getByRole("link", { name: days + " days" });
+    await link.click();
+    await expect(page).toHaveURL("/growth?days=" + days);
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(group).toHaveCount(1);
+  }
 });

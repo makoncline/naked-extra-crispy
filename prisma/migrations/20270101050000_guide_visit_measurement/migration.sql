@@ -1,0 +1,3 @@
+ALTER TABLE "GuideVisit" ADD COLUMN "source" TEXT NOT NULL DEFAULT 'unknown';
+ALTER TABLE "GuideVisit" ADD COLUMN "engaged" DATETIME;
+ALTER TABLE "GuideVisit" ADD COLUMN "share" DATETIME;

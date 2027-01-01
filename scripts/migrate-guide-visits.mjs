@@ -2,37 +2,55 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@libsql/client";
 
-const migration = new URL(
+const setup = new URL(
   "../prisma/migrations/20270101040000_guide_visits/migration.sql",
   import.meta.url,
 );
+const upgrade = new URL(
+  "../prisma/migrations/20270101050000_guide_visit_measurement/migration.sql",
+  import.meta.url,
+);
+const originalColumns = [
+  ["id", "TEXT", 1, 1, null, 0],
+  ["createdAt", "DATETIME", 1, 0, "CURRENT_TIMESTAMP", 0],
+  ["campaign", "TEXT", 1, 0, null, 0],
+  ["landing", "TEXT", 1, 0, null, 0],
+  ["maps", "DATETIME", 0, 0, null, 0],
+  ["ratingStart", "DATETIME", 0, 0, null, 0],
+  ["formView", "DATETIME", 0, 0, null, 0],
+  ["photo", "DATETIME", 0, 0, null, 0],
+  ["saved", "DATETIME", 0, 0, null, 0],
+];
+
+function columnDefinitions(result) {
+  return result.rows.map(({ name, type, notnull, pk, dflt_value, hidden }) => [
+    name, type, notnull, pk, dflt_value, hidden,
+  ]);
+}
 
 export async function migrateGuideVisits(client) {
-  const sql = await readFile(migration, "utf8");
+  const setupSql = await readFile(setup, "utf8");
+  const upgradeSql = await readFile(upgrade, "utf8");
   const tx = await client.transaction("write");
   try {
-    await tx.executeMultiple(sql);
+    await tx.executeMultiple(setupSql);
+    const before = columnDefinitions(await tx.execute("PRAGMA table_xinfo('GuideVisit')"));
+    if (before.length === originalColumns.length) {
+      assert.deepEqual(before, originalColumns);
+      await tx.executeMultiple(upgradeSql);
+    }
+
     const [columns, indexes, keys] = await tx.batch([
       "PRAGMA table_xinfo('GuideVisit')",
       "PRAGMA index_list('GuideVisit')",
       "PRAGMA index_info('GuideVisit_createdAt_idx')",
     ]);
-    assert.deepEqual(
-      columns.rows.map(({ name, type, notnull, pk, dflt_value, hidden }) => [
-        name, type, notnull, pk, dflt_value, hidden,
-      ]),
-      [
-        ["id", "TEXT", 1, 1, null, 0],
-        ["createdAt", "DATETIME", 1, 0, "CURRENT_TIMESTAMP", 0],
-        ["campaign", "TEXT", 1, 0, null, 0],
-        ["landing", "TEXT", 1, 0, null, 0],
-        ["maps", "DATETIME", 0, 0, null, 0],
-        ["ratingStart", "DATETIME", 0, 0, null, 0],
-        ["formView", "DATETIME", 0, 0, null, 0],
-        ["photo", "DATETIME", 0, 0, null, 0],
-        ["saved", "DATETIME", 0, 0, null, 0],
-      ],
-    );
+    assert.deepEqual(columnDefinitions(columns), [
+      ...originalColumns,
+      ["source", "TEXT", 1, 0, "'unknown'", 0],
+      ["engaged", "DATETIME", 0, 0, null, 0],
+      ["share", "DATETIME", 0, 0, null, 0],
+    ]);
     const index = indexes.rows.find((row) => row.name === "GuideVisit_createdAt_idx");
     assert.equal(index?.unique, 0);
     assert.equal(index.partial, 0);
