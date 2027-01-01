@@ -120,6 +120,7 @@ async function seedTestDb() {
     { name: "Ferry Pub", city: "Staten Island", lng: -74.08, ratings: [8] },
     { name: "Park Diner", city: "Manhattan", lng: -73.98, ratings: [7] },
     { name: "Court Pub", city: "Bronx", lng: -73.91, ratings: [6] },
+    { id: "clef07mg20001lf08o9q69f34", name: "Unverified entry", city: "New York", lng: -74, ratings: [] },
     { name: "Uptown Wings", city: "The Bronx", lng: -73.89, ratings: [5] },
     { name: "Market Tavern", city: "New York City", lng: -73.97, ratings: [4] },
     { name: "New Pub", city: "Brooklyn", lng: -73.95, ratings: [] },

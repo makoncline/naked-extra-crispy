@@ -62,14 +62,16 @@ async function nextPost(prisma: PrismaClient, type: "ig-post" | "ig-story") {
   return post;
 }
 
-test("closed, moved, mobile and placeless ratings never enter the queue", async ({ prisma }) => {
+test("closed, moved, mobile, placeless and unlisted ratings never enter the queue", async ({ prisma }) => {
   await rate(prisma, "clmtxv47c0005mh0811uwasff", 1);
   await rate(prisma, "clcy2781w0001l808532e5h27", 2);
   await rate(prisma, "clq5bmy6b0004l5087xhwdd3u", 3);
   await rate(prisma, "placeless", 4, { placeless: true });
+  await rate(prisma, "clfcxcx0v0006mf085xtaigbh", 5, { name: "New York" });
+  await rate(prisma, "clef07mg20001lf08o9q69f34", 6, { name: "zzzzz" });
   expect(await nextPost(prisma, "ig-post")).toBeNull();
 
-  await rate(prisma, prost, 5, { name: "Prost" });
+  await rate(prisma, prost, 7, { name: "Prost" });
   const post = await nextPost(prisma, "ig-post");
   expect(post).toMatchObject({
     id: `wing-${prost}`, name: "Prost", city: "Wheat Ridge", state: "CO", lat: 39.77, lng: -105.14,

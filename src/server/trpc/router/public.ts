@@ -4,7 +4,7 @@ import { router, publicProcedure } from "../trpc";
 import { siteConfig } from "../../../siteConfig";
 import { sendEmail } from "../../sendEmail";
 import { limitToOneDecimal } from "../../../lib/limitToDecimal";
-import { isClosedSpot, normalizeSpot } from "../../venueDetails";
+import { isClosedSpot, isInactiveSpot, isUnlistedSpot, normalizeSpot } from "../../venueDetails";
 import { maxRatingsBatch, ratingsPageSize } from "../../../lib/ratingsQuery";
 import { Prisma } from "@prisma/client";
 
@@ -110,7 +110,7 @@ export const publicRouter = router({
       wingStats.map((stat) => [stat.spotId, stat] as const)
     );
 
-    return spots.filter((spot) => !isClosedSpot(spot.id)).map((spot) => {
+    return spots.filter((spot) => !isInactiveSpot(spot.id)).map((spot) => {
       const stat = wingStatsBySpotId.get(spot.id);
       const numWings = stat?._count._all ?? 0;
       const rating =
@@ -152,7 +152,7 @@ export const publicRouter = router({
           name: true,
         },
       });
-      return { ...spot, closed: isClosedSpot(spot.id) };
+      return { ...spot, closed: isClosedSpot(spot.id), unlisted: isUnlistedSpot(spot.id) };
     }),
   getRatings: publicProcedure
     .input(z.object({

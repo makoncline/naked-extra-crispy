@@ -17,7 +17,7 @@ import { ImageDisplay } from "../../../components/ImageDisplay";
 import { Card } from "../../../components/Card";
 import { WingsDisplay } from "../../../components/WingsDisplay";
 import { ShareLink } from "@/components/ShareLink";
-import { SpotSeo } from "@/components/SpotSeo";
+import { SpotSeo, UnlistedSpotPage } from "@/components/SpotSeo";
 import { TruckSchedule, VenueNote } from "@/components/SpotInfo";
 import { siteConfig } from "../../../siteConfig";
 import { prisma } from "../../../server/db/client";
@@ -30,7 +30,11 @@ import { ArrowDown, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
-  const { id: spotId } = props;
+  if ("unlisted" in props) return <UnlistedSpotPage />;
+  return <SpotDetail spotId={props.id} />;
+};
+
+const SpotDetail = ({ spotId }: { spotId: string }) => {
   const { data: spot, isLoading } = trpc.public.getSpot.useQuery({ spotId });
   if (isLoading) {
     return <Loading />;
@@ -39,6 +43,7 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     return <Error statusCode={404} />;
   }
   const { name, wings, venue } = spot;
+  if (venue?.unlisted) return <UnlistedSpotPage />;
   const reviewers = wings.length > 1
     ? formatReviewers(new Set(wings.map((wing) => wing.user.id)).size)
     : undefined;
@@ -131,7 +136,10 @@ export async function getStaticProps(
   const spotId = context.params?.id;
   if (!spotId) return { notFound: true } as const;
   try {
-    await ssg.public.getSpot.fetch({ spotId });
+    const spot = await ssg.public.getSpot.fetch({ spotId });
+    if (spot.venue?.unlisted) {
+      return { props: { unlisted: true }, revalidate: siteConfig.revalidate } as const;
+    }
   } catch (error) {
     const cause = error instanceof TRPCError ? error.cause : error;
     if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2025") {

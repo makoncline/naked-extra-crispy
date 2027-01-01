@@ -21,9 +21,9 @@ export function cityGuideFor(spot: {
   state: string;
   numWings: number;
   place?: { lat: number; lng: number } | null;
-  venue?: { closed?: boolean; mobile?: { guide: CityGuideId } };
+  venue?: { closed?: boolean; unlisted?: boolean; mobile?: { guide: CityGuideId } };
 }): CityGuideId | undefined {
-  if (spot.numWings < 1 || spot.venue?.closed) return;
+  if (spot.numWings < 1 || spot.venue?.closed || spot.venue?.unlisted) return;
   if (spot.venue?.mobile) return spot.venue.mobile.guide;
   if (spot.state === "CO") {
     if (spot.city === cityGuides.denver.city) return "denver";

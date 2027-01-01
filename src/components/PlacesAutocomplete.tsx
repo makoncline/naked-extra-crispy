@@ -28,7 +28,9 @@ export const PlacesAutocomplete = ({
   } = usePlacesAutocomplete({
     requestOptions: {
       componentRestrictions: { country: "us" },
+      types: ["establishment"],
     },
+    cacheKey: "upa-us-establishments",
     debounce: 300,
   });
 

@@ -38,6 +38,24 @@ async function openForm(page: Page) {
   return { input, submit, choose, saves: () => saves };
 }
 
+test("spot search ignores cached cities and requests US establishments", async ({ page }) => {
+  const { input } = await openForm(page);
+  await page.evaluate(() => {
+    const city = {
+      place_id: "city", description: "Alpha, IL",
+      structured_formatting: { main_text: "Alpha", secondary_text: "IL" },
+    };
+    sessionStorage.setItem("upa", JSON.stringify({
+      Alpha: { data: [city], maxAge: Date.now() + 60_000 },
+    }));
+  });
+  await input.fill("Alpha");
+  await expect(page.getByRole("option")).toContainText("Alpha Wings");
+  expect(await page.evaluate("window.lastPredictionRequest")).toMatchObject({
+    input: "Alpha", types: ["establishment"], componentRestrictions: { country: "us" },
+  });
+});
+
 test("only the last selected spot is saved when the first lookup finishes late", async ({ page }) => {
   const { input, submit, choose, saves } = await openForm(page);
   await choose("Slow");

@@ -1,5 +1,7 @@
-type Venue = {
-  closed?: true;
+type Venue = (
+  | { closed: true; unlisted?: never }
+  | { closed?: never; unlisted?: true }
+) & {
   note?: string;
   mobile?: { area: string; schedule: string; guide: "denver" };
 };
@@ -11,6 +13,10 @@ type Correction = {
 
 const closed: Correction = {
   venue: { closed: true, note: "This location has closed." },
+};
+
+const unlisted: Correction = {
+  venue: { unlisted: true },
 };
 
 // Verified 2027-01-01. Google kept these place IDs after the moves.
@@ -40,8 +46,21 @@ const trionas = {
   },
 };
 
+const peckish = {
+  oldSpotId: "cm2m7uzii0001w94773u9kviy",
+  place: {
+    id: "ChIJy_u6mIPta4cRA41jjnW3KpU",
+    name: "Peckish Pizza and Wings - Boulder",
+    city: "Boulder",
+    state: "CO",
+    address: "1119 13th St, Boulder, CO 80302, USA",
+    lat: 40.0076426,
+    lng: -105.2765195,
+  },
+};
+
 export function relocatedVenue(placeId: string) {
-  return [stout, trionas].find(move => move.place.id === placeId && isClosedSpot(move.oldSpotId));
+  return [stout, trionas, peckish].find(move => move.place.id === placeId && isClosedSpot(move.oldSpotId));
 }
 
 // Verified 2027-01-01.
@@ -131,10 +150,70 @@ const corrections: Record<string, Correction> = {
   clb7cy2q3005408mervz5xfqu: {
     location: { city: "Brooklyn", address: "113 Franklin St, Brooklyn, NY 11222" },
   },
+
+  // Langdon Street Tavern https://www.sevendaysvt.com/food-drink/foodnews/jjs-to-replace-shuttered-langdon-street-tavern-in-montpelier/
+  cl8qbuupv0189ebrk9o9dq8nh: closed,
+  // Orient Garden. Kenzo now occupies Suite 201B. https://kenzothaisushi.com/
+  clehsupiv0003ld08x0qhbdch: closed,
+  // Rum Bar and Grill. Sammy’s replaced it in CLT Concourse D. https://www.cltairport.com/news/stories/item/clts-top-10-moments-of-2025/
+  cleiud61t0002l908i9yiqgga: closed,
+  // Iron Hill Brewery & Restaurant https://www.inquirer.com/food/restaurants/iron-hill-closes-voorhees-chestnut-hill-newark-20250910.html
+  clem76bze0001jz08pe563o8w: closed,
+  // The Dirty Byrd https://gazette.com/2024/06/13/2-restaurants-taking-over-vacant-spaces-in-downtown-colorado-springs/
+  cljeore6a0001lh08saejxd17: closed,
+  // Wingnutz Buffalo - Amherst. The new location has a different place ID. https://papaspizzaoven.com/locations/
+  clj1vahod0000jq084n6hbjoj: {
+    venue: {
+      closed: true,
+      note: "Wingnutz no longer operates at 2675 Niagara Falls Blvd. These ratings apply only to that former location.",
+    },
+  },
+  // Tammy's Grill LLC https://www.btw21.com/post/breaking-tammy-s-grill-llc-food-truck-is-back-and-ready-to-serve-the-community
+  clrfl6mg80005jl085szphkk5: {
+    venue: {
+      closed: true,
+      note: "This storefront has closed. The owner later ran a food truck.",
+    },
+  },
+  // Peckish https://www.peckishco.com/boulder https://thehillboulder.com/explore/dining
+  [peckish.oldSpotId]: {
+    venue: {
+      closed: true,
+      note: "Peckish moved to 1119 13th St. This rating is for the former location at 1320 College Ave.",
+    },
+  },
+
+  // Boonies Wild West https://www.booniesfl.com/
+  clbsaymwr003608mlmn9vidhk: {
+    location: {
+      city: "Loxahatchee Groves",
+      address: "14555 Southern Blvd, Loxahatchee Groves, FL 33470",
+    },
+  },
+  // Bonefish Mac's Sports Grille https://www.bonefishmacs.com/contact-us/
+  clbtmtv0b002508l6xij9fgau: {
+    location: { city: "Coral Springs", address: "6174 W Sample Rd, Coral Springs, FL 33067" },
+  },
+  // Sweet Liberty Drinks & Supply Company https://www.mysweetliberty.com/
+  clbvkoo6o007008mdjeyfmsa4: {
+    location: { city: "Miami Beach", address: "237-B 20th St, Miami Beach, FL 33139" },
+  },
+
+  // No verified venue for New York or zzzzz.
+  clfcxcx0v0006mf085xtaigbh: unlisted,
+  clef07mg20001lf08o9q69f34: unlisted,
 };
 
 export function isClosedSpot(id: string) {
   return corrections[id]?.venue?.closed === true;
+}
+
+export function isUnlistedSpot(id: string) {
+  return corrections[id]?.venue?.unlisted === true;
+}
+
+export function isInactiveSpot(id: string) {
+  return isClosedSpot(id) || isUnlistedSpot(id);
 }
 
 export function normalizeSpot<T extends { id: string; city: string; place: object | null }>(
@@ -142,7 +221,7 @@ export function normalizeSpot<T extends { id: string; city: string; place: objec
 ): Omit<T, "city" | "place"> & { city: string; place: T["place"] | null; venue?: Venue } {
   const { venue, location } = corrections[spot.id] ?? {};
   let place = spot.place;
-  if (venue?.mobile || venue?.closed) {
+  if (venue?.mobile || isInactiveSpot(spot.id)) {
     place = null;
   } else if (location && place) {
     place = {
@@ -160,5 +239,5 @@ export function normalizeSpot<T extends { id: string; city: string; place: objec
 }
 
 export const spotIdsWithoutFixedLocation = Object.keys(corrections).filter(
-  (id) => isClosedSpot(id) || corrections[id]?.venue?.mobile
+  (id) => isInactiveSpot(id) || corrections[id]?.venue?.mobile
 );
