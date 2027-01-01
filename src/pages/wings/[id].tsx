@@ -55,6 +55,8 @@ const Wing = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     try {
       const deletedWing = await deleteWing.mutateAsync({ wingId: wing.id });
       void utils.public.getAllWings.invalidate();
+      void utils.public.getAllSpots.invalidate();
+      void utils.public.getRatings.invalidate();
       void utils.public.getSpot.invalidate({ spotId: deletedWing.spotId });
       void router.push(`/spots/${deletedWing.spotId}`);
     } catch {

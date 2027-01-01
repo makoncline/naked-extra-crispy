@@ -5,7 +5,7 @@ import { Map } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { NextSeo } from "@/components/Seo";
 import { ShareLink } from "@/components/ShareLink";
-import { SpotGrid } from "@/components/SpotsDisplay";
+import { SpotGrid } from "@/components/SpotGrid";
 import { env } from "@/env/client.mjs";
 import { cityGuides } from "@/lib/cityGuides";
 import { toCloudinaryOgUrl } from "@/lib/cloudinary";
@@ -51,7 +51,7 @@ export function CityGuide({ guide, spots }: InferGetStaticPropsType<typeof getCi
             )}
           </div>
           <div className="flex flex-wrap items-start gap-4">
-            <Link className="punch dice" href={{ pathname: "/map", query: {
+            <Link className="punch dice" prefetch={false} href={{ pathname: "/map", query: {
               filters: JSON.stringify({ city }), sortBy: "rating",
             } }}>
               <Map aria-hidden="true" /> Show map

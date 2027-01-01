@@ -39,12 +39,10 @@ export const SpotAutocomplete = ({
       onPick(selectedSpot.name);
       return;
     }
-    setTimeout(() => {
-      void router.push({
-        pathname: `/spots/[id]`,
-        query: { id: selectedSpot.id },
-      });
-    }, 100);
+    void router.push({
+      pathname: "/spots/[id]",
+      query: { id: selectedSpot.id },
+    });
   };
 
   return (
@@ -52,8 +50,17 @@ export const SpotAutocomplete = ({
       <Label htmlFor="spot-autocomplete" className="sr-only">Name</Label>
       <Combobox<AutoCompleteSpot>
         items={spots}
+        value={null}
         inputValue={value}
-        onInputValueChange={(inputValue) => setValue(inputValue || "")}
+        onInputValueChange={(inputValue, details) => {
+          const { reason } = details;
+          if (reason === "input-change" || reason === "clear-press" || reason === "escape-key") {
+            setValue(inputValue);
+          } else {
+            // Base UI resets the input to the selection when the popup closes.
+            details.cancel();
+          }
+        }}
         onValueChange={handleSelectSpot}
         itemToStringLabel={(item) => item.name}
         itemToStringValue={(item) => item.id}

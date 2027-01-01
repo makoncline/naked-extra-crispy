@@ -4,10 +4,11 @@ import React from "react";
 import { useRouter } from "next/router";
 import { Card } from "./Card";
 import { ImageDisplay } from "./ImageDisplay";
-import { RouterOutputs } from "../utils/trpc";
+import type { RouterOutputs } from "../utils/trpc";
 import { RatingDisplay } from "./RatingDisplay";
 import { Button } from "@/components/ui/button";
 import { ArrowDownUp, Link2, MapPin, RotateCcw } from "lucide-react";
+import { ratingsPageSize, ratingsQuery } from "@/lib/ratingsQuery";
 import { formatDate } from "@/lib/formatDate";
 import {
   Select,
@@ -19,26 +20,13 @@ import {
 
 export const WingsDisplay = ({
   wings,
-  showSpotName = false,
+  directory,
 }: {
-  wings: RouterOutputs["public"]["getSpot"]["wings"];
-  showSpotName?: boolean;
+  wings: RouterOutputs["public"]["getRatings"]["wings"];
+  directory?: { total: number; loading: boolean };
 }) => {
   const router = useRouter();
-  const sortQuery = Array.isArray(router.query.sort)
-    ? router.query.sort[0]
-    : router.query.sort;
-  const reverseQuery = Array.isArray(router.query.reverse)
-    ? router.query.reverse[0]
-    : router.query.reverse;
-  const showQuery = Array.isArray(router.query.show)
-    ? router.query.show[0]
-    : router.query.show;
-
-  const sort: "date" | "rating" = sortQuery === "rating" ? "rating" : "date";
-  const reverse = reverseQuery === "1" || reverseQuery === "true";
-  const parsedShow = Number(showQuery);
-  const show = Number.isFinite(parsedShow) && parsedShow > 0 ? parsedShow : 10;
+  const { sort, reverse, show } = ratingsQuery(router.query);
 
   const setUrlState = React.useCallback(
     (next: Partial<{ sort: "date" | "rating"; reverse: boolean; show: number }>) => {
@@ -59,7 +47,7 @@ export const WingsDisplay = ({
         nextQuery.reverse = "1";
       }
 
-      if (nextShow <= 10) {
+      if (nextShow === ratingsPageSize) {
         delete nextQuery.show;
       } else {
         nextQuery.show = String(nextShow);
@@ -76,25 +64,21 @@ export const WingsDisplay = ({
     [reverse, router, show, sort]
   );
 
-  const sortedWings = [...wings]
-    .sort((a, b) => {
-      let value = 0;
-      if (sort === "rating") {
-        value = b.rating - a.rating;
-      }
-      if (sort === "date") {
-        value = b.createdAt.valueOf() - a.createdAt.valueOf();
-      }
-      return reverse ? value * -1 : value;
-    })
-    .slice(0, show);
-  const numWings = wings.length;
+  const sortedWings = directory
+    ? wings
+    : [...wings].sort((a, b) => {
+        const value = sort === "rating"
+          ? b.rating - a.rating
+          : b.createdAt.valueOf() - a.createdAt.valueOf();
+        return reverse ? -value : value;
+      });
+  const numWings = directory?.total ?? wings.length;
 
   const handleShowMore = () => {
-    setUrlState({ show: show + 10 });
+    if (!directory?.loading) setUrlState({ show: show + ratingsPageSize });
   };
   return (
-    <section id="results" className="scroll-mt-6">
+    <section id="results" className="scroll-mt-6" aria-busy={directory?.loading}>
       {numWings > 1 && (
         <div className="mb-6 flex items-center gap-2">
           <strong className="mr-auto">{numWings} ratings</strong>
@@ -118,7 +102,7 @@ export const WingsDisplay = ({
             <ArrowDownUp />
           </Button>
           <Button
-            onClick={() => setUrlState({ sort: "date", reverse: false, show: 10 })}
+            onClick={() => setUrlState({ sort: "date", reverse: false, show: ratingsPageSize })}
             aria-label="Reset sort order"
             size="icon"
             variant="secondary"
@@ -128,17 +112,20 @@ export const WingsDisplay = ({
         </div>
       )}
       <div className="grid gap-7">
-        {sortedWings.map((wing) => (
+        {sortedWings.slice(0, show).map((wing, index) => (
           <Card key={wing.id} id={wing.id}>
             <ImageDisplay
               imageKeys={wing.images.map((image) => image.key)}
               name={wing.spot.name}
+              priority={!!directory && index === 0}
             />
             <Card.Body>
-              {showSpotName && (
+              {directory && (
                 <div>
                   <h2 className="font-[Anton] text-3xl uppercase">
-                    <Link href={`/spots/${wing.spot.id}`}>{wing.spot.name}</Link>
+                    <Link href={`/spots/${wing.spot.id}`} prefetch={false}>
+                      {wing.spot.name}
+                    </Link>
                   </h2>
                   <div className="mt-2 flex items-center gap-2 text-muted-foreground">
                     {wing.spot.place && (
@@ -162,6 +149,7 @@ export const WingsDisplay = ({
                 <span className="text-muted-foreground">{formatDate(wing.createdAt)}</span>
                 <Link
                   href={`/wings/${wing.id}`}
+                  prefetch={false}
                   aria-label="View rating permalink"
                   className="flex items-center gap-2 font-bold"
                 >
@@ -173,7 +161,9 @@ export const WingsDisplay = ({
         ))}
         {!numWings && <p>No ratings yet. Be the first to rate these wings.</p>}
         {numWings > show && (
-          <Button onClick={handleShowMore} size="lg">Show more ratings</Button>
+          <Button onClick={handleShowMore} aria-disabled={directory?.loading} size="lg">
+            Show more ratings
+          </Button>
         )}
       </div>
     </section>

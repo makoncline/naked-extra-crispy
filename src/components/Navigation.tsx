@@ -23,7 +23,7 @@ export const Navigation = () => {
   return (
     <header className="masthead">
       <nav className="page-width" aria-label="Main">
-        <Link href="/" className="brand" aria-label={siteConfig.title}>
+        <Link href="/" prefetch={false} className="brand" aria-label={siteConfig.title}>
           <Image src={drum} alt="" width={56} unoptimized />
           <span className="ink">NXC</span>
         </Link>
@@ -31,6 +31,7 @@ export const Navigation = () => {
           {links.map(({ href, label, icon: Icon }) => (
             <Link
               href={href}
+              prefetch={false}
               key={href}
               aria-current={pathname === href ? "page" : undefined}
             >
