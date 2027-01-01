@@ -5,7 +5,9 @@ import { createTestSession, setupDatabase } from "../setup/setup";
 test.use({ javaScriptEnabled: false });
 
 for (const [path, canonical, title, description] of [
-  ["/", "/", /Buffalo wing reviews, ratings and map \| Naked Extra Crispy/, /Buffalo wings.*map/],
+  ["/?c=share", "/", /Buffalo wing reviews and map/, /Buffalo wings.*map.*Denver and New York City/],
+  ["/cities/ny/new-york-city?c=share-guide", "/cities/ny/new-york-city",
+    "Best wings in New York City (8 spots) | Naked Extra Crispy", /9 ratings for Buffalo wings at 8 spots in New York City/],
   ["/map?sortBy=name", "/map", /Buffalo wing map/, /Filter by city or score/],
   ["/ratings?sort=rating&show=20", "/ratings", /Buffalo wing reviews/, /scores out of 10/],
   ["/spots?sortBy=name", "/", /Buffalo wing spots/, /by city or state/],
@@ -17,6 +19,7 @@ for (const [path, canonical, title, description] of [
     await expect(page.locator("head title")).toHaveCount(1);
     await expect(page).toHaveTitle(title);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", description);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + canonical);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", baseURL + canonical);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", await page.title());
@@ -32,6 +35,9 @@ test("the homepage counts only rated spots and all their ratings", async ({ page
   expect(counts.length).toBeGreaterThan(0);
   expect(counts.length).toBeLessThan(labels.length);
   const ratings = counts.reduce((total, count) => total + count, 0);
+  const title = `Buffalo wing reviews and map (${counts.length} spots) | Naked Extra Crispy`;
+  await expect(page).toHaveTitle(title);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
   const description = await page.locator('meta[name="description"]').getAttribute("content");
   expect(description).toContain(`${ratings} ratings for Buffalo wings at ${counts.length} spots`);
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", description!);
@@ -69,6 +75,7 @@ test("the rating preview uses its own photo and has no article markup", async ({
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content", /res\.cloudinary\.com\/.*w_1200,h_630.*f_jpg\/test-key$/
   );
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", "Wings at Test Spot");
   await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute("content", "image/jpeg");
   await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute("content", "1200");
   await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute("content", "630");

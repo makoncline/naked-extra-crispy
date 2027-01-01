@@ -43,10 +43,16 @@ test.describe("static Denver guide", () => {
     const truck = page.getByRole("article").filter({ hasText: "ShaWING" });
     await expect(truck.getByRole("link", { name: /Check schedule/ })).toHaveAttribute("href", schedule);
     await expect(truck.getByRole("link", { name: /Google Maps/ })).toHaveCount(0);
+    await expect(page).toHaveTitle("Best wings in the Denver area (4 spots) | Naked Extra Crispy");
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + guide);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", baseURL + guide);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", await page.title());
-    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /4 spots for wings in Denver/);
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    const labels = await page.locator('article a[href$="#results"]').allTextContents();
+    const ratings = labels.reduce((total, label) => total + parseInt(label, 10), 0);
+    expect(description).toContain(`${ratings} ratings for Buffalo wings at 4 spots in the Denver area`);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", description!);
     const list = JSON.parse(await page.locator("#carousel-jsonld").innerText());
     expect(list.itemListElement).toMatchObject([
       { position: 1, url: baseURL + "/spots/cherry-creek-grill" },
@@ -106,6 +112,7 @@ test("manual filters count as engagement and survive a map trip with location en
   await expect(page.locator("article h3")).toHaveText(["Cherry Creek Grill"]);
   await expect(page.getByText("1 in Denver · 0 nearby")).toBeVisible();
   await expect(page).toHaveURL(tagged);
+  await expect(page).toHaveTitle("Best wings in the Denver area (4 spots) | Naked Extra Crispy");
   await expect(metadata).toHaveAttribute("content", description!);
   expect(await page.locator("#carousel-jsonld").innerText()).toBe(ranking);
   await map.click();
