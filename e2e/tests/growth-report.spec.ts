@@ -15,10 +15,16 @@ test("the report combines placements, separates shared links and dates each revi
       formView DATETIME, photo DATETIME, saved DATETIME
     )`;
     await prisma.$executeRaw`CREATE TABLE Wing (userId TEXT, createdAt DATETIME)`;
+    await prisma.$executeRaw`CREATE TABLE User (id TEXT PRIMARY KEY)`;
+    await prisma.$executeRaw`CREATE TABLE Account (userId TEXT, provider TEXT, providerAccountId TEXT)`;
+    await prisma.$executeRaw`CREATE TABLE Spot (userId TEXT)`;
     const empty = await growthReport(prisma, 7, now);
     expect(empty.totals.visits).toBe(0);
     expect(empty.placements).toEqual([]);
     expect(empty.otherTraffic).toEqual([]);
+    expect(empty.allTimeAccounts).toEqual({
+      googleLinked: 0, rated: 0, spotOnly: 0, neither: 0, unlinked: 0, unlinkedRated: 0,
+    });
 
     await prisma.$executeRaw`
       INSERT INTO GuideVisit VALUES
@@ -38,13 +44,33 @@ test("the report combines placements, separates shared links and dates each revi
         ('2026-12-12 00:00:00', 'denver', 'unknown', 'smoke-test', NULL, NULL),
         ('2026-12-04T11:59:59Z', 'home', 'unknown', 'old', NULL, NULL)`;
     await prisma.$executeRaw`
+      INSERT INTO User VALUES
+        ('returning'), ('recent'), ('earlier'), ('owner'), ('inactive'), ('deleted'), ('other'),
+        (${siteConfig.adminUserIds[0]}), (${siteConfig.adminUserIds[1]})`;
+    await prisma.$executeRaw`
+      INSERT INTO Account VALUES
+        ('returning', 'google', 'one'), ('returning', 'google', 'two'),
+        ('recent', 'google', 'three'), ('earlier', 'other', 'four'),
+        ('owner', 'google', 'five'), ('inactive', 'google', 'six'), ('deleted', 'google', 'seven'),
+        (${siteConfig.adminUserIds[0]}, 'google', 'admin')`;
+    await prisma.$executeRaw`INSERT INTO Spot VALUES ('returning'), ('owner'), ('owner'), ('other')`;
+    await prisma.$executeRaw`
       INSERT INTO Wing VALUES
         ('returning', '2023-01-01 00:00:00'), ('returning', ${now}),
         ('recent', ${weekAgo}), ('recent', '2027-01-01T10:00:00Z'),
         ('earlier', '2026-12-12 00:00:00'), ('earlier', '2027-01-01T10:00:00Z'),
-        (${siteConfig.adminUserIds[0]}, ${now})`;
+        ('deleted', '2023-01-01 00:00:00'),
+        (${siteConfig.adminUserIds[0]}, ${now}), (${siteConfig.adminUserIds[1]}, ${now})`;
+    const beforeDeletion = await growthReport(prisma, 7, now);
+    expect(beforeDeletion.allTimeAccounts).toEqual({
+      googleLinked: 5, rated: 3, spotOnly: 1, neither: 1, unlinked: 2, unlinkedRated: 1,
+    });
+    await prisma.$executeRaw`DELETE FROM Wing WHERE userId = 'deleted'`;
 
     const week = await growthReport(prisma, 7, now);
+    expect(week.allTimeAccounts).toEqual({
+      googleLinked: 5, rated: 2, spotOnly: 1, neither: 2, unlinked: 2, unlinkedRated: 1,
+    });
     expect(week).toMatchObject({
       totals: { visits: 9, engaged: 4, maps: 3, shares: 2, started: 2, form: 2, photo: 2, saved: 2 },
       sharedLinkVisits: 1, newReviewers: 1,
@@ -65,6 +91,7 @@ test("the report combines placements, separates shared links and dates each revi
     expect(week.otherTraffic.map(entry => entry.campaign).sort()).toEqual(["share-spot", "untagged"]);
     expect(week.otherTraffic.find(entry => entry.campaign === "share-spot")?.counts.shares).toBe(0);
     const month = await growthReport(prisma, 28, now);
+    expect(month.allTimeAccounts).toEqual(week.allTimeAccounts);
     expect(month).toMatchObject({
       totals: { visits: 11, shares: 2 }, sharedLinkVisits: 2, newReviewers: 2,
     });

@@ -44,6 +44,13 @@ function Metrics({ counts, steps, compact = false }: {
   );
 }
 
+function reportLabel(value: string) {
+  if (value === "nyc") return "NYC";
+  if (value === "ai") return "AI";
+  if (value === "duckduckgo") return "DuckDuckGo";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?: boolean }) {
   const { campaign, counts, sources } = entry;
   const percent = (count: number) => Math.round(100 * count / counts.visits);
@@ -51,7 +58,7 @@ function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?
     <article className="space-y-3 border-t-2 py-4 text-sm">
       <h3 className="text-base font-bold wrap-anywhere">{campaign}</h3>
       {sources.length === 1 && (
-        <p className="capitalize">{sources[0]!.landing} · {sources[0]!.source}</p>
+        <p>{reportLabel(sources[0]!.landing)} · {reportLabel(sources[0]!.source)}</p>
       )}
       <Metrics counts={counts} steps={allSteps} compact />
       {firstTest && (
@@ -67,7 +74,7 @@ function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?
           <summary className="cursor-pointer py-2 font-bold">Landing page and source ({sources.length})</summary>
           {sources.map(({ landing, source, counts }) => (
             <div key={`${landing}/${source}`} className="border-t py-2">
-              <h4 className="mb-1 font-semibold capitalize">{landing} · {source}</h4>
+              <h4 className="mb-1 font-semibold">{reportLabel(landing)} · {reportLabel(source)}</h4>
               <Metrics counts={counts} steps={allSteps} compact />
             </div>
           ))}
@@ -78,7 +85,7 @@ function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?
 }
 
 export default function Growth({
-  days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers,
+  days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers, allTimeAccounts,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   return (
     <Layout>
@@ -119,6 +126,27 @@ export default function Growth({
         </section>
       </div>
 
+      <section aria-labelledby="accounts" className="mb-3 space-y-2 text-sm">
+        <h2 id="accounts" className="font-[family-name:var(--display)] text-xl uppercase">Google-linked accounts · All time</h2>
+        <p>Sitewide, excluding admins. The selected period does not apply.</p>
+        <dl className="grid grid-cols-2 gap-2 rounded-lg border-2 bg-card py-3 text-center font-semibold tabular-nums sm:grid-cols-4">
+          {[
+            ["Total", allTimeAccounts.googleLinked],
+            ["With ratings", allTimeAccounts.rated],
+            ["Spot only", allTimeAccounts.spotOnly],
+            ["No spot or rating", allTimeAccounts.neither],
+          ].map(([label, count]) => (
+            <div key={label} className="flex flex-col">
+              <dt>{label}</dt>
+              <dd className="order-first text-xl font-bold">{count}</dd>
+            </div>
+          ))}
+        </dl>
+        {allTimeAccounts.unlinked > 0 && (
+          <p>Accounts without a Google link · {allTimeAccounts.unlinked} total · {allTimeAccounts.unlinkedRated} with ratings</p>
+        )}
+      </section>
+
       <details className="text-sm">
         <summary className="cursor-pointer py-2 font-bold">How to read the counts</summary>
         <div className="grid max-w-prose gap-2">
@@ -127,6 +155,8 @@ export default function Growth({
           <p>Engaged means someone chose a spot, guide, review or map, or took another action after landing. Google Maps and directions show intent only.</p>
           <p>Shares count successful handoffs to a share app or link copies. We cannot tell how many people received a link. Visits tagged <code>share-guide</code> or <code>share-spot</code> count separately.</p>
           <p>Started includes visits that stopped at sign-in. The form requires sign-in. We count first-time reviewers by each non-admin account’s earliest remaining rating across the site.</p>
+          <p>All-time counts include each existing non-admin account once. We do not know when accounts were created, so the 7-day and 28-day filters apply only to visits and first-time reviewers.</p>
+          <p>Deleted ratings do not count. <strong>With ratings</strong> includes accounts that also added a spot. <strong>Spot only</strong> means the account added a spot and has no remaining ratings.</p>
         </div>
       </details>
 
