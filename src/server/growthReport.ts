@@ -7,6 +7,11 @@ const emptyCounts = {
 };
 export type Counts = typeof emptyCounts;
 type Group = { landing: string; source: string; campaign: string } & Record<keyof Counts, bigint>;
+export type Campaign = {
+  campaign: string;
+  counts: Counts;
+  sources: { landing: string; source: string; counts: Counts }[];
+};
 
 // SQLite holds both millisecond timestamps and text dates from different writers.
 const createdSeconds = Prisma.sql`CASE typeof(createdAt)
@@ -34,16 +39,35 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
   ]);
 
   const totals = { ...emptyCounts };
-  let sharedLinkVisits = 0;
-  const groups = rows.map((row) => {
+  const campaigns = new Map<string, Campaign>();
+  for (const row of rows) {
+    const { landing, source, campaign } = row;
+    let entry = campaigns.get(campaign);
+    if (!entry) {
+      entry = { campaign, counts: { ...emptyCounts }, sources: [] };
+      campaigns.set(campaign, entry);
+    }
     const counts = { ...emptyCounts };
     for (const key of Object.keys(counts) as (keyof Counts)[]) {
       counts[key] = Number(row[key]);
+      entry.counts[key] += counts[key];
       totals[key] += counts[key];
     }
-    const { landing, source, campaign } = row;
-    if (campaign === "share-guide" || campaign === "share-spot") sharedLinkVisits += counts.visits;
-    return { landing, source, campaign, counts };
-  });
-  return { days, groups, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total) };
+    entry.sources.push({ landing, source, counts });
+  }
+
+  const placements: Campaign[] = [];
+  const otherTraffic: Campaign[] = [];
+  let sharedLinkVisits = 0;
+  for (const entry of campaigns.values()) {
+    const shared = entry.campaign === "share-guide" || entry.campaign === "share-spot";
+    if (shared) sharedLinkVisits += entry.counts.visits;
+    if (shared || entry.campaign === "untagged") otherTraffic.push(entry);
+    else placements.push(entry);
+  }
+  placements.sort((a, b) =>
+    b.counts.engaged - a.counts.engaged || b.counts.maps - a.counts.maps ||
+    b.counts.visits - a.counts.visits || a.campaign.localeCompare(b.campaign)
+  );
+  return { days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total) };
 }

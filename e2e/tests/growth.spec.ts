@@ -141,15 +141,18 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
   const cache = (await page.request.get("/growth")).headers()["cache-control"];
   expect(cache).toContain("private");
   expect(cache).toContain("no-store");
-  await expect(page.locator("article h3").filter({ hasText: /· smoke$/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "smoke", exact: true })).toHaveCount(0);
   const group = page.getByRole("article").filter({ hasText: campaign });
   await expect(group).toHaveCount(1);
-  await expect(group.getByRole("heading")).toHaveText("denver · direct · " + campaign);
+  await expect(group.getByRole("heading")).toHaveText(campaign);
+  await expect(group.getByText("denver · direct")).toBeVisible();
+  await expect(group.locator("details")).toHaveCount(0);
   await expect(group.locator("dt")).toHaveText([
     "Visits", "Engaged", "Maps", "Shares", "Started", "Signed-in form", "Photo uploaded", "Saved",
   ]);
   await expect(group.locator("dd")).toHaveText(["1", "1", "1", "0", "1", "1", "1", "1"]);
   await expect(group).not.toContainText("%");
+  await expect(group).toContainText("1 of 5 engaged visits");
 
   await page.setViewportSize({ width: 320, height: 700 });
   await page.getByText("How to read the counts").click();
@@ -161,5 +164,61 @@ test("a tagged Denver visit counts Maps and a saved rating once in the private r
     await expect(page).toHaveURL("/growth?days=" + days);
     await expect(link).toHaveAttribute("aria-current", "page");
     await expect(group).toHaveCount(1);
+    await expect(group.getByText(/First test/)).toHaveCount(days === 7 ? 1 : 0);
   }
+});
+
+test("admins see rates at 30 visits per tag across landing pages and sources", async ({
+  page, context, baseURL, request,
+}) => {
+  const campaign = "placement-" + crypto.randomUUID().slice(0, 20);
+  async function visit(tag: string, event: string, source = "direct", landing = "denver") {
+    const response = await request.post("/api/visits", {
+      headers: { "sec-fetch-site": "same-origin", "user-agent": devices["Pixel 5"].userAgent },
+      data: { id: crypto.randomUUID(), campaign: tag, event, source, landing },
+    });
+    expect(response.status()).toBe(204);
+  }
+  for (let i = 0; i < 27; i++) await visit(campaign, i < 2 ? "engaged" : "visit");
+  await visit(campaign, "maps", "instagram", "spot");
+  await visit(campaign, "share", "instagram", "spot");
+  const otherTags = ["untagged", "share-guide", "share-spot"];
+  for (const tag of otherTags) await visit(tag, "visit");
+
+  await context.addCookies([{
+    name: "next-auth.session-token", value: await createTestSession(siteConfig.adminUserIds[0]!), url: baseURL,
+  }]);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/growth");
+  const placement = page.getByRole("article").filter({ hasText: campaign });
+  await expect(placement).toHaveCount(1);
+  await expect(placement.locator(":scope > dl dd")).toHaveText(["29", "4", "1", "1", "0", "0", "0", "0"]);
+  await expect(placement).toContainText("4 of 5 engaged visits");
+  await expect(placement).not.toContainText("%");
+  const sources = placement.locator("details");
+  await expect(sources.getByText("denver · direct")).toBeHidden();
+  await sources.locator("summary").click();
+  await expect(sources.getByText("denver · direct")).toBeVisible();
+  await expect(sources.getByText("spot · instagram")).toBeVisible();
+  await expect(sources.locator("dd")).toHaveText([
+    "27", "2", "0", "0", "0", "0", "0", "0",
+    "2", "2", "1", "1", "0", "0", "0", "0",
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const other = page.locator("section").filter({ hasText: "Shared links and untagged visits" });
+  for (const tag of otherTags) {
+    await expect(other.getByRole("heading", { name: tag, exact: true })).toBeVisible();
+  }
+  await expect(other).not.toContainText("First test");
+
+  await visit(campaign, "maps");
+  await page.reload();
+  await expect(placement.locator(":scope > dl dd")).toHaveText(["30", "5", "2", "1", "0", "0", "0", "0"]);
+  await expect(placement).toContainText("Goal of 5 engaged visits met");
+  await expect(placement.getByText(/%/)).toHaveText(["17% engaged · 7% clicked Maps"]);
+  await expect(sources).not.toContainText("%");
+  await page.getByRole("link", { name: "Last 28 days" }).click();
+  await expect(page).toHaveURL("/growth?days=28");
+  await expect(placement).not.toContainText("First test");
+  await expect(placement).toContainText("17% engaged · 7% clicked Maps");
 });

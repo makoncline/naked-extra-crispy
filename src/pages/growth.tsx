@@ -4,7 +4,7 @@ import { NextSeo } from "@/components/Seo";
 import { Layout } from "@/components/Layout";
 import { getServerAuthSession } from "@/server/common/get-server-auth-session";
 import { prisma } from "@/server/db/client";
-import { growthReport, type Counts } from "@/server/growthReport";
+import { growthReport, type Campaign, type Counts } from "@/server/growthReport";
 import { siteConfig } from "@/siteConfig";
 
 export async function getServerSideProps({ req, res, query }: GetServerSidePropsContext) {
@@ -19,6 +19,7 @@ export async function getServerSideProps({ req, res, query }: GetServerSideProps
 
 const discovery = ["visits", "engaged", "maps", "shares"] as const;
 const ratings = ["started", "form", "photo", "saved"] as const;
+const allSteps = [...discovery, ...ratings];
 const labels = {
   visits: "Visits", engaged: "Engaged", maps: "Maps", shares: "Shares",
   started: "Started", form: "Signed-in form", photo: "Photo uploaded", saved: "Saved",
@@ -30,7 +31,7 @@ function Metrics({ counts, steps, compact = false }: {
   compact?: boolean;
 }) {
   return (
-    <dl className="grid grid-cols-4 gap-y-3 text-center tabular-nums">
+    <dl className={`grid grid-cols-4 gap-y-3 text-center tabular-nums ${compact ? "md:grid-cols-8" : ""}`}>
       {steps.map((step) => (
         <div key={step} className="flex flex-col px-0.5">
           <dt className="text-sm leading-tight font-semibold text-balance">{labels[step]}</dt>
@@ -43,8 +44,41 @@ function Metrics({ counts, steps, compact = false }: {
   );
 }
 
+function CampaignRow({ entry, firstTest = false }: { entry: Campaign; firstTest?: boolean }) {
+  const { campaign, counts, sources } = entry;
+  const percent = (count: number) => Math.round(100 * count / counts.visits);
+  return (
+    <article className="space-y-3 border-t-2 py-4 text-sm">
+      <h3 className="text-base font-bold wrap-anywhere">{campaign}</h3>
+      {sources.length === 1 && (
+        <p className="capitalize">{sources[0]!.landing} · {sources[0]!.source}</p>
+      )}
+      <Metrics counts={counts} steps={allSteps} compact />
+      {firstTest && (
+        <p className="font-semibold">
+          First test · {counts.engaged < 5 ? `${counts.engaged} of 5 engaged visits` : "Goal of 5 engaged visits met"}
+        </p>
+      )}
+      {counts.visits >= 30 && (
+        <p>{percent(counts.engaged)}% engaged · {percent(counts.maps)}% clicked Maps</p>
+      )}
+      {sources.length > 1 && (
+        <details>
+          <summary className="cursor-pointer py-2 font-bold">Landing page and source ({sources.length})</summary>
+          {sources.map(({ landing, source, counts }) => (
+            <div key={`${landing}/${source}`} className="border-t py-2">
+              <h4 className="mb-1 font-semibold capitalize">{landing} · {source}</h4>
+              <Metrics counts={counts} steps={allSteps} compact />
+            </div>
+          ))}
+        </details>
+      )}
+    </article>
+  );
+}
+
 export default function Growth({
-  days, groups, totals, sharedLinkVisits, newReviewers,
+  days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   return (
     <Layout>
@@ -65,10 +99,10 @@ export default function Growth({
         </nav>
       </header>
 
-      {totals.visits < 30 && (
+      {placements.length === 0 && (
         <p className="mt-4 border-l-4 border-(--hot) pl-3 text-sm font-semibold">
-          {totals.visits === 0 ? "No visits started in this period." : "Too few visits to compare rates."}{" "}
-          {days === 7 ? "Check the last 28 days." : "Check that each campaign link has its own tag."}
+          {totals.visits === 0 ? "No visits started in this period." : "No visits from tagged placements in this period."}{" "}
+          {days === 7 ? "Check the last 28 days." : "Check that each placement link has its own campaign tag."}
         </p>
       )}
 
@@ -89,26 +123,27 @@ export default function Growth({
         <summary className="cursor-pointer py-2 font-bold">How to read the counts</summary>
         <div className="grid max-w-prose gap-2">
           <p>A visit is one session that started in this period. Each action counts once per session. We exclude signed-in admins and the exact campaign tag <code>smoke</code>.</p>
-          <p>Direct includes visits without a visible referral source. Older visits have an unknown source and lack engagement and share data.</p>
+          <p>Each tag combines all landing pages and sources. Direct includes visits from apps that hide the referral source. Older visits have an unknown source and lack engagement and share data.</p>
           <p>Engaged means someone chose a spot, guide, review or map, or took another action after landing. Google Maps and directions show intent only.</p>
           <p>Shares count successful handoffs to a share app or link copies. We cannot tell how many people received a link. Visits tagged <code>share-guide</code> or <code>share-spot</code> count separately.</p>
           <p>Started includes visits that stopped at sign-in. The form requires sign-in. We count first-time reviewers by each non-admin account’s earliest remaining rating across the site.</p>
         </div>
       </details>
 
-      {groups.length > 0 && (
+      {placements.length > 0 && (
         <section className="mt-5">
-          <h2 className="mb-2 font-[family-name:var(--display)] text-xl uppercase">Landing · Source · Campaign</h2>
-          {groups.map(({ landing, source, campaign, counts }) => (
-            <article key={`${landing}/${source}/${campaign}`} className="border-t-2 py-4">
-              <h3 className="mb-3 font-bold wrap-anywhere">
-                <span className="capitalize">{landing} · {source}</span> · {campaign}
-              </h3>
-              <div className="grid gap-y-3 md:grid-cols-2">
-                <Metrics counts={counts} steps={discovery} compact />
-                <Metrics counts={counts} steps={ratings} compact />
-              </div>
-            </article>
+          <h2 className="font-[family-name:var(--display)] text-xl uppercase">Tagged placements</h2>
+          <p className="mb-3 text-sm">Sorted by engaged visits. Compare counts until each tag has 30 visits. Treat percentages as rough estimates.</p>
+          {placements.map((entry) => (
+            <CampaignRow key={entry.campaign} entry={entry} firstTest={days === 7} />
+          ))}
+        </section>
+      )}
+      {otherTraffic.length > 0 && (
+        <section className="mt-5">
+          <h2 className="mb-2 font-[family-name:var(--display)] text-xl uppercase">Shared links and untagged visits</h2>
+          {otherTraffic.map((entry) => (
+            <CampaignRow key={entry.campaign} entry={entry} />
           ))}
         </section>
       )}
