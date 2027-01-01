@@ -77,19 +77,52 @@ function accountSummary(accounts: AccountActivity[], now: number) {
   return { allTimeAccounts, accountYears };
 }
 
+type VisitStart = { startedAt: bigint; unengaged: bigint };
+
+function timingSummary(starts: VisitStart[], counts: Counts) {
+  // A new arrival or action can land between the two reads. Omit timing if the totals changed.
+  if (starts.length !== counts.visits ||
+      starts.reduce((n, row) => n + Number(row.unengaged), 0) !== counts.visits - counts.engaged) return null;
+  const timing = { visits: starts.length, clusteredVisits: 0, clusteredUnengaged: 0, clusters: 0, largestCluster: 0 };
+  let size = 0;
+  let unengaged = 0;
+  for (const [index, start] of starts.entries()) {
+    size++;
+    unengaged += Number(start.unengaged);
+    const next = starts[index + 1];
+    if (next && Number(next.startedAt) - Number(start.startedAt) <= 60_000) continue;
+
+    if (size >= 3) {
+      timing.clusters++;
+      timing.clusteredVisits += size;
+      timing.clusteredUnengaged += unengaged;
+      timing.largestCluster = Math.max(timing.largestCluster, size);
+    }
+    size = 0;
+    unengaged = 0;
+  }
+  return timing;
+}
+
 export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Date.now()) {
   const end = Math.floor(now / 1000);
   const start = end - days * 86_400;
-  const [rows, reviewers, accounts] = await Promise.all([
+  const inPeriod = Prisma.sql`${createdSeconds} BETWEEN ${start} AND ${end}`;
+  const [rows, starts, reviewers, accounts] = await Promise.all([
     prisma.$queryRaw<Group[]>`
       SELECT landing, source, campaign,
              count(*) AS visits, count(engaged) AS engaged, count(maps) AS maps, count(share) AS shares,
              count(ratingStart) AS started, count(formView) AS form, count(photo) AS photo, count(saved) AS saved,
              count(spotStart) AS spotStart, count(spotSaved) AS spotSaved
       FROM GuideVisit
-      WHERE campaign <> 'smoke' AND ${createdSeconds} BETWEEN ${start} AND ${end}
+      WHERE campaign <> 'smoke' AND ${inPeriod}
       GROUP BY landing, source, campaign
       ORDER BY visits DESC, landing, source, campaign`,
+    prisma.$queryRaw<VisitStart[]>`
+      SELECT CAST(${createdMilliseconds} AS INTEGER) AS startedAt, engaged IS NULL AS unengaged
+      FROM GuideVisit
+      WHERE campaign = 'untagged' AND ${inPeriod}
+      ORDER BY startedAt`,
     prisma.$queryRaw<{ total: bigint }[]>`
       SELECT count(*) AS total FROM (
         SELECT userId FROM Wing
@@ -147,6 +180,7 @@ export async function growthReport(prisma: PrismaClient, days: 7 | 28, now = Dat
   );
   return {
     days, placements, otherTraffic, totals, sharedLinkVisits, newReviewers: Number(reviewers[0]!.total),
+    untaggedTiming: timingSummary(starts, campaigns.get("untagged")?.counts ?? emptyCounts),
     ...accountSummary(accounts, now),
   };
 }

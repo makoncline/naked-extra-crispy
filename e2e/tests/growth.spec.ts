@@ -293,6 +293,50 @@ test("only admins see all-time account counts, with no private records in HTML o
   }
 });
 
+test("admins see only aggregate untagged timing on a narrow screen", async ({ page, context, baseURL }) => {
+  await context.addCookies([{
+    name: "next-auth.session-token", value: await createTestSession(siteConfig.adminUserIds[0]!), url: baseURL,
+  }]);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/growth");
+  const { buildId, props } = JSON.parse(await page.locator("#__NEXT_DATA__").innerText());
+  const baseline = props.pageProps.untaggedTiming;
+  const db = new PrismaClient({ adapter: new PrismaLibSql({ url: "file:./test.db" }) });
+  const createdAt = new Date(Date.now() - 2 * 86_400_000);
+  const visits = ["home", "spot", "denver"].map((landing, index) => ({
+    id: crypto.randomUUID(), campaign: "untagged", landing, createdAt, engaged: index === 0 ? createdAt : null,
+  }));
+  try {
+    await db.guideVisit.createMany({ data: visits });
+    const html = await page.reload();
+    const data = await page.request.get(`/_next/data/${buildId}/growth.json?days=7`);
+    for (const body of [await html!.text(), await data.text()]) {
+      for (const value of [...visits.map(row => row.id), createdAt.toISOString(), String(createdAt.getTime())]) {
+        expect(body).not.toContain(value);
+      }
+    }
+    const timing = {
+      visits: baseline.visits + 3, clusteredVisits: baseline.clusteredVisits + 3,
+      clusteredUnengaged: baseline.clusteredUnengaged + 2, clusters: baseline.clusters + 1,
+      largestCluster: Math.max(3, baseline.largestCluster),
+    };
+    expect((await data.json()).pageProps.untaggedTiming).toEqual(timing);
+    const other = page.locator("section").filter({ hasText: "Shared links and untagged visits" });
+    await expect(other.locator(":scope > p")).toHaveText(
+      `${timing.clusteredVisits} of ${timing.visits} untagged visits started in ${timing.clusters} ` +
+      `${timing.clusters === 1 ? "group" : "groups"} · ${timing.clusteredUnengaged} of those had no recorded engagement · ` +
+      `Largest group had ${timing.largestCluster} visits`
+    );
+    await page.getByText("How to read the counts").click();
+    await expect(page.getByText(/Groups show timing only/)).toBeVisible();
+    await expect(page.getByText(/only views more photos or returns to Spots, Ratings or Home/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  } finally {
+    await db.guideVisit.deleteMany({ where: { id: { in: visits.map(row => row.id) } } });
+    await db.$disconnect();
+  }
+});
+
 test("admins see rates at 30 visits per tag across landing pages and sources", async ({
   page, context, baseURL, request,
 }) => {
