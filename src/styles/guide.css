@@ -405,6 +405,16 @@
   font-size: .93rem;
 }
 
+.spot-actions.with-reviewers {
+  white-space: nowrap;
+  align-items: stretch;
+}
+
+.spot-actions.with-reviewers a:first-child {
+  flex-wrap: wrap;
+  gap: 0 .25em;
+}
+
 .rating {
   gap: .08em;
   width: fit-content;

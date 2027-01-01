@@ -77,6 +77,9 @@ async function seedTestDb() {
       email: "test@example.com",
     },
   });
+  const secondReviewer = await prisma.user.create({
+    data: { id: "second-reviewer-id", name: user.name },
+  });
 
   const spot = await prisma.spot.create({
     data: {
@@ -88,7 +91,7 @@ async function seedTestDb() {
     },
   });
 
-  for (const { id: spotId, name, city, state = "NY", lat = 40.75, lng, address, ratings, reviews } of [
+  for (const { id: spotId, name, city, state = "NY", lat = 40.75, lng, address, ratings, reviews, reviewerIds } of [
     { name: "Mile High Pub", city: "Denver", state: "CO", lat: 39.74, lng: -104.99, ratings: [7] },
     { name: "Cherry Creek Grill", city: "Denver", state: "CO", lat: 39.74, lng: -104.95, ratings: [8, 10] },
     {
@@ -102,6 +105,7 @@ async function seedTestDb() {
     {
       id: "cmxq7m8tg000008l6wxvar9v4", name: "Prost", city: "Denver", state: "CO",
       lat: 39.77, lng: -105.14, ratings: [6, 6], reviews: ["The pepper sauce stood out.", "  "],
+      reviewerIds: [user.id, secondReviewer.id],
     },
     { name: "Lake Wings", city: "Buffalo", lat: 42.88, lng: -78.876, ratings: [8, 9] },
     { name: "Lake Tavern", city: "Buffalo", lat: 42.88, lng: -78.87, ratings: [7] },
@@ -125,7 +129,7 @@ async function seedTestDb() {
         id, name, city, state, userId: user.id,
         place: { create: { id, name, city, state, lat, lng, address } },
         wings: { create: ratings.map((rating, index) => ({
-          userId: user.id, review: reviews?.[index] ?? name, rating,
+          userId: reviewerIds?.[index] ?? user.id, review: reviews?.[index] ?? name, rating,
           createdAt: new Date(Date.UTC(2022 + index, 5, 1)),
         })) },
       },

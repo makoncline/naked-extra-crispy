@@ -11,6 +11,7 @@ import { SpotGrid } from "@/components/SpotGrid";
 import { Button } from "@/components/ui/button";
 import { env } from "@/env/client.mjs";
 import { cityGuides, denverRadiusMiles } from "@/lib/cityGuides";
+import { formatReviewers } from "@/lib/formatReviewers";
 import { guideVisitScript, trackVisit } from "@/lib/guideVisit";
 import { siteConfig } from "@/siteConfig";
 import type { getCityGuideProps } from "@/server/cityGuide";
@@ -23,6 +24,17 @@ function counts(spots: GuideProps["spots"]) {
     spotCount: `${spots.length} ${spots.length === 1 ? "spot" : "spots"}`,
     ratingCount: `${ratings} ${ratings === 1 ? "rating" : "ratings"}`,
   };
+}
+
+function reviewerCoverage(spots: GuideProps["spots"]) {
+  if (!spots.length) return "";
+  let count = 0;
+  for (const { reviewerCount } of spots) {
+    if (reviewerCount === null) return "";
+    if (spots.length === 1) return `The only spot in this guide has ${formatReviewers(reviewerCount)}. `;
+    if (reviewerCount > 1) count++;
+  }
+  return `Across the full guide, ${count} of ${spots.length} spots ${count === 1 ? "has" : "have"} more than one reviewer. `;
 }
 
 const subscribe = () => () => {};
@@ -103,6 +115,7 @@ function GuideResults({ guide, spots, guideTitle, hydrated }: GuideProps & { gui
         <div>
           <h1 className="headline">Best wings in {city}{guide === "denver" && " and nearby cities"}</h1>
           <p className="mt-2 max-w-xl text-sm">
+            {reviewerCoverage(spots)}
             {guide === "denver"
               ? `The Denver area includes all of Denver plus spots within ${denverRadiusMiles} miles of downtown Denver. `
               : "Some ratings are several years old. "}
