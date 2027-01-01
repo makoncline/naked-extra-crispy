@@ -1,4 +1,5 @@
 import { cityGuides } from "@/lib/cityGuides";
+import { formatReviewers } from "@/lib/formatReviewers";
 import { trackVisit } from "@/lib/guideVisit";
 import { streetAddress } from "@/lib/streetAddress";
 import type { GuideNote } from "@/server/cityGuide";
@@ -6,7 +7,10 @@ import Link from "next/link";
 import { ArrowUpRight, MapPin, Plus } from "lucide-react";
 import { type RouterOutputs } from "../utils/trpc";
 
-export type SpotCard = RouterOutputs["public"]["getAllSpots"][number] & { note?: GuideNote | null };
+export type SpotCard = RouterOutputs["public"]["getAllSpots"][number] & {
+  note?: GuideNote | null;
+  reviewerCount?: number | null;
+};
 
 type Venue = NonNullable<SpotCard["venue"]>;
 type Mobile = NonNullable<Venue["mobile"]>;
@@ -79,7 +83,8 @@ export const SpotInfo = ({
   distance?: string;
   guide?: boolean;
 }) => {
-  const { name, id, city, state, place, numWings } = spot;
+  const { name, id, city, state, place, numWings, reviewerCount } = spot;
+  const showReviewers = guide && numWings > 1 && reviewerCount != null;
   const mobile = spot.venue?.mobile;
   const location = [city, state, distance].filter(Boolean).join(", ");
 
@@ -118,9 +123,10 @@ export const SpotInfo = ({
           {guide ? `Directions · ${address}` : location}
         </a>
       ) : <span>{location}</span>}
-      <div className="spot-actions">
+      <div className={showReviewers ? "spot-actions with-reviewers" : "spot-actions"}>
         <Link href={`/spots/${id}#results`} prefetch={false}>
           {numWings || "No"} {numWings === 1 ? "rating" : "ratings"}
+          {showReviewers && <span> from {formatReviewers(reviewerCount)}</span>}
         </Link>
         <Link href={`/spots/${id}/addWing`} prefetch={false}>
           <Plus size={16} /> Add rating

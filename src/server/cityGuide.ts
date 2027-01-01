@@ -23,12 +23,16 @@ export async function getCityGuideProps(guide: CityGuideId) {
 
   const ratings = await context.prisma.wing.findMany({
     where: { spotId: { in: ranked.map((spot) => spot.id) } },
-    select: { spotId: true, id: true, createdAt: true, review: true },
+    select: { spotId: true, userId: true, id: true, createdAt: true, review: true },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   const bySpot = Map.groupBy(ratings, (rating) => rating.spotId);
   const spots = ranked.map((spot) => {
     const wings = bySpot.get(spot.id) ?? [];
+    // A rating can change between the score and review queries.
+    const reviewerCount = wings.length === spot.numWings
+      ? new Set(wings.map((wing) => wing.userId)).size
+      : null;
     const wing = wings.find(({ review }) => review.trim());
     const lastRatingYear = wings[0]?.createdAt.getUTCFullYear() ?? spot.lastRatingYear;
     const note: GuideNote | null = wing ? {
@@ -37,7 +41,7 @@ export async function getCityGuideProps(guide: CityGuideId) {
       text: reviewExcerpt(wing.review),
       earlier: wing !== wings[0],
     } : null;
-    return { ...spot, lastRatingYear, note };
+    return { ...spot, reviewerCount, lastRatingYear, note };
   });
 
   return { props: { guide, spots }, revalidate: siteConfig.revalidate };

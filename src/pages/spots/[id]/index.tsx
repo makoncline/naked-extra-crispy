@@ -1,4 +1,5 @@
 import { cityGuideFor, cityGuides } from "@/lib/cityGuides";
+import { formatReviewers } from "@/lib/formatReviewers";
 import { trackVisit } from "@/lib/guideVisit";
 import type {
   GetStaticPaths,
@@ -38,6 +39,9 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
     return <Error statusCode={404} />;
   }
   const { name, wings, venue } = spot;
+  const reviewers = wings.length > 1
+    ? formatReviewers(new Set(wings.map((wing) => wing.user.id)).size)
+    : undefined;
   const guide = cityGuideFor(spot);
   const mobile = venue?.mobile;
   const location = mobile ? `the ${mobile.area}` : [spot.city, spot.state].filter(Boolean).join(", ");
@@ -81,7 +85,12 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
               ) : (
                 <p>{spot.city}, {spot.state}</p>
               )}
-              {spot.numWings > 0 && <RatingDisplay rating={spot.rating} />}
+              {spot.numWings > 0 && (
+                <div>
+                  <RatingDisplay rating={spot.rating} />
+                  {reviewers && <p className="mt-2 text-sm">Rated by {reviewers}</p>}
+                </div>
+              )}
             </div>
             <div className="grid gap-3">
               {spot.numWings > 0 && (
@@ -103,7 +112,7 @@ const Spot = (props: InferGetStaticPropsType<typeof getStaticProps>) => {
         {(!venue?.closed || wings.length > 0) && (
           <>
             <h2 className="headline mt-12 mb-5">Wing ratings</h2>
-            <WingsDisplay wings={wings} />
+            <WingsDisplay wings={wings} reviewers={reviewers} />
           </>
         )}
       </Layout>

@@ -22,9 +22,11 @@ import {
 export const WingsDisplay = ({
   wings,
   directory,
+  reviewers,
 }: {
   wings: RouterOutputs["public"]["getRatings"]["wings"];
   directory?: { total: number; loading: boolean };
+  reviewers?: string;
 }) => {
   const router = useRouter();
   const { sort, reverse, show } = ratingsQuery(router.query);
@@ -82,7 +84,9 @@ export const WingsDisplay = ({
     <section id="results" className="scroll-mt-6" aria-busy={directory?.loading}>
       {numWings > 1 && (
         <div className="mb-6 flex flex-wrap items-center gap-2">
-          <strong className="mr-auto">{numWings} ratings</strong>
+          <strong className={reviewers ? "mr-auto basis-full sm:basis-auto" : "mr-auto"}>
+            {numWings} ratings{reviewers && ` from ${reviewers}`}
+          </strong>
           <Select
             value={sort}
             onValueChange={(value) => setUrlState({ sort: value as "date" | "rating" })}
