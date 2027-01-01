@@ -3,6 +3,7 @@ import { router, publicProcedure } from "../trpc";
 import { siteConfig } from "../../../siteConfig";
 import { sendEmail } from "../../sendEmail";
 import { limitToOneDecimal } from "../../../lib/limitToDecimal";
+import { maxRatingsBatch, ratingsPageSize } from "../../../lib/ratingsQuery";
 import { Prisma } from "@prisma/client";
 
 const defaultUserSelect = Prisma.validator<Prisma.UserDefaultArgs>()({
@@ -143,6 +144,48 @@ export const publicRouter = router({
           name: true,
         },
       });
+    }),
+  getRatings: publicProcedure
+    .input(z.object({
+      sort: z.enum(["date", "rating"]),
+      reverse: z.boolean(),
+      cursor: z.object({
+        id: z.string().min(1),
+        take: z.number().int().min(1).max(maxRatingsBatch),
+      }).optional(),
+    }))
+    .query(async ({ input: { sort, reverse, cursor }, ctx }) => {
+      const direction = reverse ? "asc" : "desc";
+      const [wings, total] = await Promise.all([
+        ctx.prisma.wing.findMany({
+          orderBy: [
+            sort === "rating" ? { rating: direction } : { createdAt: direction },
+            { id: direction },
+          ],
+          take: cursor?.take ?? ratingsPageSize,
+          ...(cursor && { cursor: { id: cursor.id }, skip: 1 }),
+          select: {
+            id: true,
+            createdAt: true,
+            rating: true,
+            review: true,
+            images: { select: { key: true }, orderBy: { createdAt: "asc" } },
+            spot: {
+              select: {
+                id: true,
+                name: true,
+                city: true,
+                state: true,
+                place: { select: { id: true, name: true } },
+              },
+            },
+          },
+        }),
+        cursor ? null : ctx.prisma.wing.count(),
+      ]);
+      // Prisma returns no rows when the cursor rating was deleted.
+      const incomplete = cursor != null && wings.length < cursor.take;
+      return { wings, total, incomplete };
     }),
   getAllWings: publicProcedure.query(async ({ ctx }) => {
     return await ctx.prisma.wing.findMany({
