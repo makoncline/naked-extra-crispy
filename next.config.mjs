@@ -22,6 +22,16 @@ export default defineNextConfig({
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!(?:api|_next)(?:/|$)).*)",
+        has: [{ type: "host", value: "naked-extra-crispy\\.vercel\\.app" }],
+        destination: "https://nakedextracrispy.com/:path",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

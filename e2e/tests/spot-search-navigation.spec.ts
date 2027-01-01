@@ -30,9 +30,10 @@ for (const choice of ["title", "photo", "keyboard"]) {
     const input = await search(page, name);
     const listbox = page.getByRole("listbox", { includeHidden: true });
 
-    // Keep the real navigation pending through Base UI's closing animation.
+    // Release the navigation and any prefetches together after Base UI closes.
+    const dismissed = Promise.withResolvers<void>();
     await page.route(spotData, async (route) => {
-      await listbox.waitFor({ state: "detached" });
+      await dismissed.promise;
       await route.continue();
     });
     const data = page.waitForResponse(spotData);
@@ -44,10 +45,11 @@ for (const choice of ["title", "photo", "keyboard"]) {
     } else {
       await page.locator(`#results article .photos a[href="${detail}"]`).first().tap();
     }
+    await listbox.waitFor({ state: "detached" });
+    dismissed.resolve();
     expect((await data).ok()).toBe(true);
     await expect(page).toHaveURL(detail);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(spot);
-    await page.unrouteAll({ behavior: "wait" });
 
     await page.goBack();
     await expect(page).toHaveURL(searchUrl(name));
